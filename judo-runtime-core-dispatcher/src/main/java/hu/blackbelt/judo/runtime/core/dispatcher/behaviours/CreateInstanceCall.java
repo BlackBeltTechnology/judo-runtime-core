@@ -41,10 +41,12 @@ import static hu.blackbelt.judo.dao.api.Payload.asPayload;
 public class CreateInstanceCall extends TransactionalBehaviourCall {
     final ServiceContext serviceContext;
     private final QueryCustomizerParameterProcessor queryCustomizerParameterProcessor;
+    private final DerivedAccessCreateValidator derivedAccessCreateValidator;
 
     public CreateInstanceCall(Context context, ServiceContext serviceContext) {
         super(context, serviceContext.getTransactionManager(), serviceContext.getInterceptorProvider(), serviceContext.getAsmModel());
         this.serviceContext = serviceContext;
+        derivedAccessCreateValidator = new DerivedAccessCreateValidator(serviceContext);
         queryCustomizerParameterProcessor = new QueryCustomizerParameterProcessor(
                 serviceContext.getAsmUtils(),
                 serviceContext.isCaseInsensitiveLike(),
@@ -91,6 +93,7 @@ public class CreateInstanceCall extends TransactionalBehaviourCall {
                 ret = serviceContext.getDao().create(
                         inputParameter.getOwner().getEReferenceType(),
                         inputParameter.getInput(), queryCustomizer);
+                derivedAccessCreateValidator.validate(inputParameter.getOwner(), ret, exchange);
             } else {
                 checkArgument(bound, "Operation must be bound");
                 ret = serviceContext.getDao().createNavigationInstanceAt(
