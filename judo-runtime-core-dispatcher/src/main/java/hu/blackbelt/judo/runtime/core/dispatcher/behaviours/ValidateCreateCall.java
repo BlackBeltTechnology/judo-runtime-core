@@ -42,12 +42,14 @@ public class ValidateCreateCall extends AlwaysRollbackTransactionalBehaviourCall
 
     final ServiceContext serviceContext;
     private final QueryCustomizerParameterProcessor queryCustomizerParameterProcessor;
+    private final DerivedAccessCreateValidator derivedAccessCreateValidator;
 
     private final MarkedIdRemover markedIdRemover;
 
     public ValidateCreateCall(Context context, ServiceContext serviceContext) {
         super(context, serviceContext.getTransactionManager(), serviceContext.getInterceptorProvider(), serviceContext.getAsmModel());
         this.serviceContext = serviceContext;
+        derivedAccessCreateValidator = new DerivedAccessCreateValidator(serviceContext);
         queryCustomizerParameterProcessor = new QueryCustomizerParameterProcessor(
                 serviceContext.getAsmUtils(),
                 serviceContext.isCaseInsensitiveLike(),
@@ -94,6 +96,7 @@ public class ValidateCreateCall extends AlwaysRollbackTransactionalBehaviourCall
                 result = serviceContext.getDao().create(
                         inputParameter.getOwner().getEReferenceType(),
                         inputParameter.getInput(), queryCustomizer);
+                derivedAccessCreateValidator.validate(inputParameter.getOwner(), result, exchange);
             } else {
                 checkArgument(bound, "Operation must be bound");
                 result = serviceContext.getDao().createNavigationInstanceAt(
