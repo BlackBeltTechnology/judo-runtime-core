@@ -32,6 +32,8 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.emf.ecore.EReference;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
 
 import java.io.Serializable;
 import java.util.Collection;
@@ -40,7 +42,8 @@ import java.util.Map;
 
 /**
  * Checks that an instance created through a derived access is listed by the getter expression of that access.
- * Must be called in the transaction of the create, so that throwing rolls the new instance back.
+ * Must be called in the transaction of the create. A rejection marks that transaction rollback-only, even if it was
+ * started by the caller, so the new instance is not saved when the caller catches the exception and commits.
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -80,11 +83,22 @@ class DerivedAccessCreateValidator {
 
         if (accessible.isEmpty()) {
             log.info("Create rejected, new instance is not returned by getter of access {}", AsmUtils.getReferenceFQName(owner));
+            markTransactionRollbackOnly();
             throw new ValidationException("Created instance is not accepted by getter of access",
                     Collections.singleton(ValidationResult.builder()
                             .code(Validator.ERROR_NOT_ACCEPTED_BY_RANGE)
                             .level(ValidationResult.Level.ERROR)
                             .build()));
+        }
+    }
+
+    /**
+     * Joins the running transaction: rollback of a participant marks the whole transaction rollback-only.
+     */
+    private void markTransactionRollbackOnly() {
+        final PlatformTransactionManager transactionManager = serviceContext.getTransactionManager();
+        if (transactionManager != null) {
+            transactionManager.rollback(transactionManager.getTransaction(new DefaultTransactionDefinition()));
         }
     }
 
