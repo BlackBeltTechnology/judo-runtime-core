@@ -232,8 +232,6 @@ public class SelectStatementExecutor extends StatementExecutor {
     }
 
     public Optional<Payload> selectMetadata(final NamedParameterJdbcTemplate jdbcTemplate, final EClass mappedTransferObjectType, final Serializable id) {
-        rdbmsBuilder.getConstantFields().set(new HashMap<>());
-
         EClass entityType;
         final MapSqlParameterSource parameters = new MapSqlParameterSource();
 
@@ -292,11 +290,8 @@ public class SelectStatementExecutor extends StatementExecutor {
                         StatementExecutor.ENTITY_UPDATE_USER_ID_MAP_KEY, getCoercer().coerce(entityUpdateUserIdInRecord, getIdentifierProvider().getType()),
                         StatementExecutor.ENTITY_UPDATE_TIMESTAMP_MAP_KEY, getCoercer().coerce(entityUpdateTimestampInRecord, LocalDateTime.class)
                 ));
-            } finally {
-                rdbmsBuilder.getConstantFields().remove();
             }
         } else {
-            rdbmsBuilder.getConstantFields().remove();
             return Optional.empty();
         }
     }
@@ -315,8 +310,8 @@ public class SelectStatementExecutor extends StatementExecutor {
                                              final EClass mappedTransferObjectType,
                                              Collection<Serializable> ids,
                                              final DAO.QueryCustomizer queryCustomizer) {
-        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_SELECT_PREPARE)) {
-            rdbmsBuilder.getConstantFields().set(new HashMap<>());
+        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_SELECT_PREPARE);
+             RdbmsBuilder.ConstantFieldsScope constantFields = rdbmsBuilder.openConstantFields()) {
             final Select _select = queryFactory.getQuery(mappedTransferObjectType)
                     .orElseThrow(() -> new IllegalArgumentException("Could not determinate query for mapped transfer object type: " +
                             AsmUtils.getClassifierFQName(mappedTransferObjectType)));
@@ -367,8 +362,6 @@ public class SelectStatementExecutor extends StatementExecutor {
             } else {
                 return new HashSet<>(ret);
             }
-        } finally {
-            rdbmsBuilder.getConstantFields().remove();
         }
     }
 
@@ -385,8 +378,8 @@ public class SelectStatementExecutor extends StatementExecutor {
                             final EClass mappedTransferObjectType,
                             Collection<Serializable> ids,
                             final DAO.QueryCustomizer queryCustomizer) {
-        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_COUNT_PREPARE)) {
-            rdbmsBuilder.getConstantFields().set(new HashMap<>());
+        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_COUNT_PREPARE);
+             RdbmsBuilder.ConstantFieldsScope constantFields = rdbmsBuilder.openConstantFields()) {
             final Select _select = queryFactory.getQuery(mappedTransferObjectType)
                     .orElseThrow(() -> new IllegalArgumentException("Could not determinate query for mapped transfer object type: " +
                             AsmUtils.getClassifierFQName(mappedTransferObjectType)));
@@ -412,17 +405,14 @@ public class SelectStatementExecutor extends StatementExecutor {
             }
             return countQuery(jdbcTemplate, query, ids, Collections.emptyList(),
                     queryCustomizer != null ? queryCustomizer.getParameters() : null);
-
-        } finally {
-            rdbmsBuilder.getConstantFields().remove();
         }
     }
 
     public Payload executeSelect(final NamedParameterJdbcTemplate jdbcTemplate,
                                  final EAttribute attribute,
                                  final Map<String, Object> parameters) {
-        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_SELECT_PREPARE)) {
-            rdbmsBuilder.getConstantFields().set(new HashMap<>());
+        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_SELECT_PREPARE);
+             RdbmsBuilder.ConstantFieldsScope constantFields = rdbmsBuilder.openConstantFields()) {
             final SubSelect subSelect = queryFactory.getDataQuery(attribute)
                     .orElseThrow(() -> new IllegalStateException("Query for static data not prepared yet"));
 
@@ -435,8 +425,6 @@ public class SelectStatementExecutor extends StatementExecutor {
 
             final Payload result = resultSet.iterator().next();
             return Payload.asPayload(Collections.singletonMap(attribute.getName(), result.get(attribute.getName())));
-        } finally {
-            rdbmsBuilder.getConstantFields().remove();
         }
     }
 
@@ -453,8 +441,8 @@ public class SelectStatementExecutor extends StatementExecutor {
                                              final EReference reference,
                                              final Collection<Serializable> ids,
                                              final DAO.QueryCustomizer queryCustomizer) {
-        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_SELECT_PREPARE)) {
-            rdbmsBuilder.getConstantFields().set(new HashMap<>());
+        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_SELECT_PREPARE);
+             RdbmsBuilder.ConstantFieldsScope constantFields = rdbmsBuilder.openConstantFields()) {
             final EClass referenceHolder = reference.getEContainingClass();
 
             final SubSelect _query;
@@ -551,8 +539,6 @@ public class SelectStatementExecutor extends StatementExecutor {
                 }
             }
             return results;
-        } finally {
-            rdbmsBuilder.getConstantFields().remove();
         }
     }
 
@@ -569,8 +555,8 @@ public class SelectStatementExecutor extends StatementExecutor {
                             final EReference reference,
                             final Collection<Serializable> ids,
                             final DAO.QueryCustomizer queryCustomizer) {
-        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_COUNT_PREPARE)) {
-            rdbmsBuilder.getConstantFields().set(new HashMap<>());
+        try (MetricsCancelToken ignored = metricsCollector.start(METRICS_COUNT_PREPARE);
+             RdbmsBuilder.ConstantFieldsScope constantFields = rdbmsBuilder.openConstantFields()) {
             final EClass referenceHolder = reference.getEContainingClass();
 
             final SubSelect _query;
@@ -632,8 +618,6 @@ public class SelectStatementExecutor extends StatementExecutor {
             }
             return countQuery(jdbcTemplate, query, instanceIds, parentIds,
                     queryCustomizer != null ? queryCustomizer.getParameters() : null);
-        } finally {
-            rdbmsBuilder.getConstantFields().remove();
         }
     }
 
