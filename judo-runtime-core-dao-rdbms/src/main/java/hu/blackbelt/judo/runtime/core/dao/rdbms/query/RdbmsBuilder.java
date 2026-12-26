@@ -239,4 +239,27 @@ public class RdbmsBuilder {
     public ThreadLocal<Map<String, Collection<? extends RdbmsField>>> getConstantFields() {
         return CONSTANT_FIELDS;
     }
+
+    /**
+     * Open a new, empty constant field cache for the query being built on the current thread. Closing the scope
+     * restores the previous one: resolving a variable (i.e. PRINCIPAL) can run another query while the outer query
+     * is still being built.
+     */
+    public ConstantFieldsScope openConstantFields() {
+        final Map<String, Collection<? extends RdbmsField>> previous = CONSTANT_FIELDS.get();
+        CONSTANT_FIELDS.set(new HashMap<>());
+        return () -> {
+            if (previous != null) {
+                CONSTANT_FIELDS.set(previous);
+            } else {
+                CONSTANT_FIELDS.remove();
+            }
+        };
+    }
+
+    @FunctionalInterface
+    public interface ConstantFieldsScope extends AutoCloseable {
+        @Override
+        void close();
+    }
 }
