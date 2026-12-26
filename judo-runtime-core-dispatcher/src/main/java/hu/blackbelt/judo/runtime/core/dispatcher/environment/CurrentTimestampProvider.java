@@ -25,17 +25,24 @@ import lombok.*;
 import java.time.*;
 import java.util.function.Supplier;
 
+/**
+ * Current timestamp in UTC. Stored timestamps are UTC by convention and are serialized as such, so unlike
+ * {@link CurrentDateProvider} and {@link CurrentTimeProvider} this does not depend on any configured time zone.
+ */
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class CurrentTimestampProvider implements Supplier<LocalDateTime> {
 
+    /**
+     * Not used, kept for callers that still configure it: timestamps are stored in UTC.
+     */
     @Builder.Default
     @Setter
     private ZoneId zoneId = ZoneId.systemDefault();
 
     @Override
     public LocalDateTime get() {
-        return LocalDateTime.now(zoneId);
+        return LocalDateTime.now(ZoneOffset.UTC);
     }
 }

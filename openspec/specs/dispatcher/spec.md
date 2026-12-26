@@ -29,6 +29,7 @@ The dispatcher module is the central request processing engine of JUDO Runtime C
 ### Environment Variables
 - `VariableResolverManager` (interface) and `DefaultVariableResolver` manage runtime variable providers (suppliers and functions) with optional caching.
 - Built-in providers: `CurrentDateProvider`, `CurrentTimeProvider`, `CurrentTimestampProvider`, `EnvironmentVariableProvider`, `PrincipalVariableProvider`, `ActorVariableProvider`, `AccessTokenVariableProvider`, `RequestParametersVariableProvider`, `SequenceProvider`.
+- `CurrentTimestampProvider` always returns UTC, the storage convention of timestamps. The configured zone applies to `CurrentDateProvider` and `CurrentTimeProvider` only.
 
 ### Interceptors
 - `OperationCallInterceptor` and `OperationCallInterceptorProvider` allow pre/post interceptors on behaviour calls via `CallInterceptorUtil`.
