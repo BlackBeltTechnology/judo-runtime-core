@@ -17,6 +17,9 @@ feature or JOIN node passes through here on its way to an `RdbmsField` / `RdbmsJ
   `addFilterJoinsAndConditions(FilterJoinProcessorParameters, RdbmsBuilderContext)`,
   `processSimpleJoin(SimpleJoinProcessorParameters)`.
 - `getConstantFields()` → `ThreadLocal<Map<String, Collection<? extends RdbmsField>>>`.
+- `openConstantFields()` → `ConstantFieldsScope` (`AutoCloseable`). Opens empty cache for one query on current
+  thread; `close()` restores previous cache. Required because resolving a variable (`PRINCIPAL`) can run nested query
+  mid-build. Never call `getConstantFields().set/remove` directly. See change: JNG-5733
 - Lombok `@Getter` exposes `rdbmsResolver`, `parameterMapper`, `identifierProvider`,
   `coercer`, `constantCounter`, both name factories, `variableResolver`, `rdbmsModel`,
   `asmModel`, `dialect`.
