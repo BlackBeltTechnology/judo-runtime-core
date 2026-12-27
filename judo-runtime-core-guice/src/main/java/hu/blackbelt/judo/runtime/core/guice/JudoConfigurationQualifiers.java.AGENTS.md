@@ -8,3 +8,5 @@
 ## Persisted query model
 
 `@QueryModelMode` qualifier. See change: persisted-query-model
+
+`@PlatformZoneId` qualifies the `ZoneId` binding. See change: JNG-6485.

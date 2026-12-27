@@ -67,6 +67,7 @@ import hu.blackbelt.judo.runtime.core.dao.core.values.Metadata;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.executors.ModifyStatementExecutor;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.executors.SelectStatementExecutor;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.executors.StatementExecutor;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilder;
 import hu.blackbelt.judo.runtime.core.query.QueryFactory;
 import lombok.Builder;
 import lombok.Getter;
@@ -137,6 +138,9 @@ public class RdbmsDAOImpl extends AbstractRdbmsDAO implements DAO {
 
         this.selectStatementExecutor = selectStatementExecutor;
         this.modifyStatementExecutor = modifyStatementExecutor;
+
+        final RdbmsBuilder rdbmsBuilder = selectStatementExecutor.getRdbmsBuilder();
+        rdbmsBuilder.getDialect().prepareTimeZone(dataSource, rdbmsBuilder.getZoneId());
     }
 
     private BiConsumer<EClass, Payload> getDefaultValuesApplier() {

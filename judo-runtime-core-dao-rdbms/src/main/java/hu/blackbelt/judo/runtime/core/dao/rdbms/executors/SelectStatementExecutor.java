@@ -173,6 +173,7 @@ public class SelectStatementExecutor extends StatementExecutor {
 
     private final Translator translator = new Translator();
     private final MetricsCollector metricsCollector;
+    @Getter
     private final RdbmsBuilder rdbmsBuilder;
     private final QueryFactory queryFactory;
     private final DataTypeManager dataTypeManager;

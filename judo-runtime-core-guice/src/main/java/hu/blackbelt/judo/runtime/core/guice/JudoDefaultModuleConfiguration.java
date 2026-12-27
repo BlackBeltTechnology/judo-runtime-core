@@ -56,6 +56,12 @@ public class JudoDefaultModuleConfiguration {
      */
     @Builder.Default
     String queryModelMode = "auto";
+    /**
+     * Time zone of the expressions, {@code Date!now()} and {@code Time!now()}, for example {@code Europe/Budapest}. The
+     * default zone of the JVM is used if it is null. Stored timestamps are always in UTC.
+     */
+    @Builder.Default
+    String platformZoneId = null;
     @Builder.Default
     Boolean rdbmsDaoOptimisticLockEnabled = true;
     @Builder.Default

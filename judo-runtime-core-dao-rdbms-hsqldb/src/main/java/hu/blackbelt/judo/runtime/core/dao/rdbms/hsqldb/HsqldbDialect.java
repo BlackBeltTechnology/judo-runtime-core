@@ -20,7 +20,11 @@ package hu.blackbelt.judo.runtime.core.dao.rdbms.hsqldb;
  * #L%
  */
 
+import hu.blackbelt.judo.runtime.core.PlatformTimeZone;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.Dialect;
+
+import javax.sql.DataSource;
+import java.time.ZoneId;
 
 public class HsqldbDialect implements Dialect {
 
@@ -33,5 +37,12 @@ public class HsqldbDialect implements Dialect {
     @Override
     public String getDualTable() {
         return "\"INFORMATION_SCHEMA\".\"SYSTEM_USERS\"";
+    }
+
+    @Override
+    public void prepareTimeZone(final DataSource dataSource, final ZoneId zoneId) {
+        if (!PlatformTimeZone.isUtc(zoneId)) {
+            HsqldbTimeZoneFunctions.of(zoneId).install(dataSource);
+        }
     }
 }

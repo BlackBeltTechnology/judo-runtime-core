@@ -20,6 +20,9 @@ package hu.blackbelt.judo.runtime.core.guice.dao.rdbms;
  * #L%
  */
 
+import hu.blackbelt.judo.runtime.core.guice.JudoConfigurationQualifiers;
+import javax.annotation.Nullable;
+import java.time.ZoneId;
 import com.google.inject.Inject;
 import com.google.inject.Provider;
 import hu.blackbelt.judo.dao.api.IdentifierProvider;
@@ -68,6 +71,12 @@ public class RdbmsBuilderProvider implements Provider<RdbmsBuilder> {
     @Inject
     Dialect dialect;
 
+    /** Default zone of the JVM is used when it is not bound. */
+    @Inject(optional = true)
+    @JudoConfigurationQualifiers.PlatformZoneId
+    @Nullable
+    private ZoneId zoneId = ZoneId.systemDefault();
+
     @SuppressWarnings({ "unchecked" })
     @Override
     public RdbmsBuilder get() {
@@ -84,6 +93,7 @@ public class RdbmsBuilderProvider implements Provider<RdbmsBuilder> {
                 .variableResolver(variableResolver)
                 .mapperFactory(mapperFactory)
                 .dialect(dialect)
+                .zoneId(zoneId)
                 .build();
     }
 }

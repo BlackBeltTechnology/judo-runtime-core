@@ -51,3 +51,5 @@ them to `modifyStatementExecutor`. All declare `throws SQLException`.
 `CREATED` = `__$created` and `DEFAULT_VALUES_LOADED_KEY` = `__defaultValuesLoaded`
 are public payload markers; `STATEFUL` / `ROLLBACK` are private `Context` keys.
 Per-`EClass` defaults presence is memoised in `hasDefaultsMap`.
+
+Constructor calls `Dialect.prepareTimeZone(dataSource, rdbmsBuilder.getZoneId())`: opens a connection when zone is not UTC. One place for Karaf, Guice, Spring, tests. See change: JNG-6485.
