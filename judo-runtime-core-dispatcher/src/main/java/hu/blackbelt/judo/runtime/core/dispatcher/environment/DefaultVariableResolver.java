@@ -58,7 +58,7 @@ public class DefaultVariableResolver implements VariableResolver, VariableResolv
         if (!variables.containsKey(category + ":" + key)) {
             final boolean cacheable;
             if (suppliers.containsKey(category + ":" + key)) {
-                value = suppliers.get(category + ":" + key).get();
+                value = supply(suppliers.get(category + ":" + key));
                 cacheable = cacheableKeys.contains(category + ":" + key);
             } else if (functions.containsKey(category)) {
                 value = functions.get(category).apply(key);
@@ -77,6 +77,15 @@ public class DefaultVariableResolver implements VariableResolver, VariableResolv
         }
 
         return dataTypeManager.getCoercer().coerce(value, type);
+    }
+
+    private Object supply(final Supplier<?> supplier) {
+        if (supplier instanceof InstantSupplier) {
+            return RequestInstant.get()
+                    .<Object>map(((InstantSupplier<?>) supplier)::get)
+                    .orElseGet(supplier);
+        }
+        return supplier.get();
     }
 
     @SuppressWarnings("unchecked")

@@ -23,6 +23,7 @@ package hu.blackbelt.judo.runtime.core.dao.rdbms.query.mappers;
 import hu.blackbelt.judo.meta.asm.runtime.AsmUtils;
 import hu.blackbelt.judo.meta.query.*;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.executors.StatementExecutor;
+import hu.blackbelt.judo.runtime.core.PlatformTimeZone;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilder;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilderContext;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.model.*;
@@ -33,6 +34,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NonNull;
 
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -228,7 +230,7 @@ public abstract class FunctionMapper extends RdbmsMapper<Function> {
         functionBuilderMap.put(FunctionSignature.CUSTOM_TO_STRING, functionBuilderMap.get(FunctionSignature.INTEGER_TO_STRING));
 
         functionBuilderMap.put(FunctionSignature.TIMESTAMP_TO_STRING, c ->
-                c.builder.pattern("REPLACE(CAST({0} AS LONGVARCHAR), '' '', ''T'')")
+                c.builder.pattern("REPLACE(CAST(" + toLocal("{0}") + " AS LONGVARCHAR), '' '', ''T'')")
                         .parameters(List.of(c.parameters.get(ParameterName.PRIMITIVE))));
 
         functionBuilderMap.put(FunctionSignature.UPPER_STRING, c ->
@@ -408,27 +410,27 @@ public abstract class FunctionMapper extends RdbmsMapper<Function> {
                         .parameters(List.of(c.parameters.get(ParameterName.DATE))));
 
         functionBuilderMap.put(FunctionSignature.YEARS_OF_TIMESTAMP, c ->
-                c.builder.pattern("CAST(EXTRACT(YEAR from CAST({0} AS TIMESTAMP)) AS INTEGER)")
+                c.builder.pattern("CAST(EXTRACT(YEAR from CAST(" + toLocal("{0}") + " AS TIMESTAMP)) AS INTEGER)")
                         .parameters(List.of(c.parameters.get(ParameterName.TIMESTAMP))));
 
         functionBuilderMap.put(FunctionSignature.MONTHS_OF_TIMESTAMP, c ->
-                c.builder.pattern("CAST(EXTRACT(MONTH from CAST({0} AS TIMESTAMP)) AS INTEGER)")
+                c.builder.pattern("CAST(EXTRACT(MONTH from CAST(" + toLocal("{0}") + " AS TIMESTAMP)) AS INTEGER)")
                         .parameters(List.of(c.parameters.get(ParameterName.TIMESTAMP))));
 
         functionBuilderMap.put(FunctionSignature.DAYS_OF_TIMESTAMP, c ->
-                c.builder.pattern("CAST(EXTRACT(DAY from CAST({0} AS TIMESTAMP)) AS INTEGER)")
+                c.builder.pattern("CAST(EXTRACT(DAY from CAST(" + toLocal("{0}") + " AS TIMESTAMP)) AS INTEGER)")
                         .parameters(List.of(c.parameters.get(ParameterName.TIMESTAMP))));
 
         functionBuilderMap.put(FunctionSignature.HOURS_OF_TIMESTAMP, c ->
-                c.builder.pattern("CAST(EXTRACT(HOUR from CAST({0} AS TIMESTAMP)) AS INTEGER)")
+                c.builder.pattern("CAST(EXTRACT(HOUR from CAST(" + toLocal("{0}") + " AS TIMESTAMP)) AS INTEGER)")
                         .parameters(List.of(c.parameters.get(ParameterName.TIMESTAMP))));
 
         functionBuilderMap.put(FunctionSignature.MINUTES_OF_TIMESTAMP, c ->
-                c.builder.pattern("CAST(EXTRACT(MINUTE from CAST({0} AS TIMESTAMP)) AS INTEGER)")
+                c.builder.pattern("CAST(EXTRACT(MINUTE from CAST(" + toLocal("{0}") + " AS TIMESTAMP)) AS INTEGER)")
                         .parameters(List.of(c.parameters.get(ParameterName.TIMESTAMP))));
 
         functionBuilderMap.put(FunctionSignature.SECONDS_OF_TIMESTAMP, c ->
-                c.builder.pattern("FLOOR(EXTRACT(SECOND from CAST({0} AS TIMESTAMP)))")
+                c.builder.pattern("FLOOR(EXTRACT(SECOND from CAST(" + toLocal("{0}") + " AS TIMESTAMP)))")
                         .parameters(List.of(c.parameters.get(ParameterName.TIMESTAMP))));
 
         functionBuilderMap.put(FunctionSignature.MILLISECONDS_OF_TIMESTAMP, c ->
@@ -452,11 +454,11 @@ public abstract class FunctionMapper extends RdbmsMapper<Function> {
                         .parameters(List.of(c.parameters.get(ParameterName.TIME))));
 
         functionBuilderMap.put(FunctionSignature.DATE_OF_TIMESTAMP, c ->
-                c.builder.pattern("CAST({0} AS DATE)")
+                c.builder.pattern("CAST(" + toLocal("{0}") + " AS DATE)")
                          .parameters(List.of(c.parameters.get(ParameterName.TIMESTAMP))));
 
         functionBuilderMap.put(FunctionSignature.TIME_OF_TIMESTAMP, c ->
-                c.builder.pattern("CAST({0} AS TIME)")
+                c.builder.pattern("CAST(" + toLocal("{0}") + " AS TIME)")
                          .parameters(List.of(c.parameters.get(ParameterName.TIMESTAMP))));
 
         functionBuilderMap.put(FunctionSignature.TO_DATE, c ->
@@ -468,7 +470,7 @@ public abstract class FunctionMapper extends RdbmsMapper<Function> {
                         )));
 
         functionBuilderMap.put(FunctionSignature.TO_TIMESTAMP, c ->
-                c.builder.pattern("CAST({0} || ''-'' || {1} || ''-'' || {2} || '' '' || {3} || '':'' || {4} || '':'' || {5} || ''.'' || MOD({6}, 1000) AS TIMESTAMP)")
+                c.builder.pattern(toUtc("CAST({0} || ''-'' || {1} || ''-'' || {2} || '' '' || {3} || '':'' || {4} || '':'' || {5} || ''.'' || MOD({6}, 1000) AS TIMESTAMP)"))
                          .parameters(List.of(
                                  c.parameters.get(ParameterName.YEAR),
                                  c.parameters.get(ParameterName.MONTH),
@@ -488,6 +490,37 @@ public abstract class FunctionMapper extends RdbmsMapper<Function> {
                                 c.parameters.get(ParameterName.MILLISECOND)
                         )));
 
+    }
+
+    /**
+     * Convert a stored UTC timestamp to local time in the zone of the expressions.
+     *
+     * @param timestamp pattern of the timestamp
+     * @return pattern of the local timestamp
+     */
+    protected final String toLocal(final String timestamp) {
+        final ZoneId zoneId = rdbmsBuilder.getZoneId();
+        return PlatformTimeZone.isUtc(zoneId) ? timestamp : utcToLocal(timestamp, zoneId);
+    }
+
+    /**
+     * Convert local time in the zone of the expressions to UTC. A local time that is skipped when the clocks go forward is
+     * moved by the length of the gap, and the second one is used when a local time is repeated.
+     *
+     * @param timestamp pattern of the local timestamp
+     * @return pattern of the UTC timestamp
+     */
+    protected final String toUtc(final String timestamp) {
+        final ZoneId zoneId = rdbmsBuilder.getZoneId();
+        return PlatformTimeZone.isUtc(zoneId) ? timestamp : localToUtc(timestamp, zoneId);
+    }
+
+    protected String utcToLocal(final String timestamp, final ZoneId zoneId) {
+        throw new UnsupportedOperationException("Time zone conversion is not supported, zone: " + zoneId);
+    }
+
+    protected String localToUtc(final String timestamp, final ZoneId zoneId) {
+        throw new UnsupportedOperationException("Time zone conversion is not supported, zone: " + zoneId);
     }
 
     @Override

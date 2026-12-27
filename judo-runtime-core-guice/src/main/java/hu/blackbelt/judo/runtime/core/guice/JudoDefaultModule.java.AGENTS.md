@@ -8,3 +8,5 @@
 ## Persisted query model
 
 `queryModelMode` option copied by the builder and bound as `@QueryModelMode`; no second `ExpressionModel` binding. See change: persisted-query-model
+
+Binds `@PlatformZoneId ZoneId` from `platformZoneId`, logs it. See change: JNG-6485.

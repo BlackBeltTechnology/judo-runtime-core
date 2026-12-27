@@ -22,11 +22,13 @@ package hu.blackbelt.judo.runtime.core.dao.rdbms.hsqldb.query.mappers;
 
 import hu.blackbelt.judo.meta.query.FunctionSignature;
 import hu.blackbelt.judo.meta.query.ParameterName;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.hsqldb.HsqldbTimeZoneFunctions;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilder;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.mappers.FunctionMapper;
 import lombok.Builder;
 import lombok.NonNull;
 
+import java.time.ZoneId;
 import java.util.List;
 
 public class HsqldbFunctionMapper extends FunctionMapper {
@@ -65,7 +67,7 @@ public class HsqldbFunctionMapper extends FunctionMapper {
                          .parameters(List.of(c.parameters.get(ParameterName.TIME))));
 
         getFunctionBuilderMap().put(FunctionSignature.TIME_OF_TIMESTAMP, c ->
-                c.builder.pattern("TO_TIMESTAMP(EXTRACT(HOUR FROM {0}) || '':'' || EXTRACT(MINUTE FROM {0}) || '':'' || EXTRACT(SECOND FROM {0}), ''HH24:MI:SS.FF'')")
+                c.builder.pattern("TO_TIMESTAMP(EXTRACT(HOUR FROM " + toLocal("{0}") + ") || '':'' || EXTRACT(MINUTE FROM " + toLocal("{0}") + ") || '':'' || EXTRACT(SECOND FROM {0}), ''HH24:MI:SS.FF'')")
                          .parameters(List.of(c.parameters.get(ParameterName.TIMESTAMP))));
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_AS_MILLISECONDS, c ->
@@ -118,7 +120,7 @@ public class HsqldbFunctionMapper extends FunctionMapper {
         });
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_TO_STRING, c -> {
-            String timestamp = "REPLACE(TO_CHAR({0}, ''YYYY-MM-DD HH24:MI<second>''), '' '', ''T'') ";
+            String timestamp = "REPLACE(TO_CHAR(" + toLocal("{0}") + ", ''YYYY-MM-DD HH24:MI<second>''), '' '', ''T'') ";
             String fractionalPartRequired = "FLOOR(EXTRACT(SECOND FROM {0})) < EXTRACT(SECOND FROM {0}) ";
             String secondPartRequired = "EXTRACT(SECOND FROM {0}) > 0 ";
 
@@ -135,21 +137,21 @@ public class HsqldbFunctionMapper extends FunctionMapper {
                          .parameters(List.of(c.parameters.get(ParameterName.TIME), c.parameters.get(ParameterName.ADDITION))));
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_PLUS_YEARS, c ->
-                c.builder.pattern("DATEADD(YEAR, {0}, {1})")
+                c.builder.pattern(toUtc("DATEADD(YEAR, {0}, " + toLocal("{1}") + ")"))
                          .parameters(List.of(
                                  c.parameters.get(ParameterName.NUMBER),
                                  c.parameters.get(ParameterName.TIMESTAMP)
                          )));
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_PLUS_MONTHS, c ->
-                c.builder.pattern("DATEADD(MONTH, {0}, {1})")
+                c.builder.pattern(toUtc("DATEADD(MONTH, {0}, " + toLocal("{1}") + ")"))
                          .parameters(List.of(
                                  c.parameters.get(ParameterName.NUMBER),
                                  c.parameters.get(ParameterName.TIMESTAMP)
                          )));
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_PLUS_DAYS, c ->
-                c.builder.pattern("DATEADD(DAY, {0}, {1})")
+                c.builder.pattern(toUtc("DATEADD(DAY, {0}, " + toLocal("{1}") + ")"))
                          .parameters(List.of(
                                  c.parameters.get(ParameterName.NUMBER),
                                  c.parameters.get(ParameterName.TIMESTAMP)
@@ -183,5 +185,15 @@ public class HsqldbFunctionMapper extends FunctionMapper {
                                  c.parameters.get(ParameterName.TIMESTAMP)
                          )));
 
+    }
+
+    @Override
+    protected String utcToLocal(final String timestamp, final ZoneId zoneId) {
+        return HsqldbTimeZoneFunctions.of(zoneId).getUtcToLocalName() + "(" + timestamp + ")";
+    }
+
+    @Override
+    protected String localToUtc(final String timestamp, final ZoneId zoneId) {
+        return HsqldbTimeZoneFunctions.of(zoneId).getLocalToUtcName() + "(" + timestamp + ")";
     }
 }

@@ -21,11 +21,13 @@ package hu.blackbelt.judo.runtime.core.dao.rdbms.postgresql.query.mappers;
  */
 
 import hu.blackbelt.judo.meta.query.*;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.postgresql.PostgresqlDialect;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilder;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.mappers.FunctionMapper;
 import lombok.Builder;
 import lombok.NonNull;
 
+import java.time.ZoneId;
 import java.util.List;
 
 public class PostgresqlFunctionMapper extends FunctionMapper {
@@ -68,7 +70,7 @@ public class PostgresqlFunctionMapper extends FunctionMapper {
         });
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_TO_STRING, c -> {
-            String timestamp = "REPLACE(TO_CHAR({0}, ''YYYY-MM-DD HH24:MI<second>''), '' '', ''T'') ";
+            String timestamp = "REPLACE(TO_CHAR(" + toLocal("{0}") + ", ''YYYY-MM-DD HH24:MI<second>''), '' '', ''T'') ";
             String fractionalPartRequired = "FLOOR(EXTRACT(SECOND FROM {0})) < EXTRACT(SECOND FROM {0}) ";
             String secondPartRequired = "EXTRACT(SECOND FROM {0}) > 0 ";
 
@@ -151,21 +153,21 @@ public class PostgresqlFunctionMapper extends FunctionMapper {
                         .parameters(List.of(c.parameters.get(ParameterName.DATE))));
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_PLUS_YEARS, c ->
-                c.builder.pattern("({0} + CAST({1} || '' years'' AS INTERVAL))")
+                c.builder.pattern(toUtc("(" + toLocal("{0}") + " + CAST({1} || '' years'' AS INTERVAL))"))
                          .parameters(List.of(
                                  c.parameters.get(ParameterName.TIMESTAMP),
                                  c.parameters.get(ParameterName.NUMBER)
                          )));
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_PLUS_MONTHS, c ->
-                c.builder.pattern("({0} + CAST({1} || '' months'' AS INTERVAL))")
+                c.builder.pattern(toUtc("(" + toLocal("{0}") + " + CAST({1} || '' months'' AS INTERVAL))"))
                          .parameters(List.of(
                                  c.parameters.get(ParameterName.TIMESTAMP),
                                  c.parameters.get(ParameterName.NUMBER)
                          )));
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_PLUS_DAYS, c ->
-                c.builder.pattern("({0} + CAST({1} || '' days'' AS INTERVAL))")
+                c.builder.pattern(toUtc("(" + toLocal("{0}") + " + CAST({1} || '' days'' AS INTERVAL))"))
                          .parameters(List.of(
                                  c.parameters.get(ParameterName.TIMESTAMP),
                                  c.parameters.get(ParameterName.NUMBER)
@@ -198,5 +200,19 @@ public class PostgresqlFunctionMapper extends FunctionMapper {
                                  c.parameters.get(ParameterName.TIMESTAMP),
                                  c.parameters.get(ParameterName.NUMBER)
                          )));
+    }
+
+    @Override
+    protected String utcToLocal(final String timestamp, final ZoneId zoneId) {
+        return "(CAST(" + timestamp + " AS TIMESTAMP) AT TIME ZONE ''UTC'' AT TIME ZONE " + escape(PostgresqlDialect.zoneLiteral(zoneId)) + ")";
+    }
+
+    @Override
+    protected String localToUtc(final String timestamp, final ZoneId zoneId) {
+        return "(CAST(" + timestamp + " AS TIMESTAMP) AT TIME ZONE " + escape(PostgresqlDialect.zoneLiteral(zoneId)) + " AT TIME ZONE ''UTC'')";
+    }
+
+    private static String escape(final String literal) {
+        return literal.replace("'", "''");
     }
 }

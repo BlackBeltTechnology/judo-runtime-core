@@ -45,3 +45,5 @@ partially initialised builder and must not call back into it during `getMappers`
 - `constantCounter` (`AtomicInteger`) and the `CONSTANT_FIELDS` `ThreadLocal` carry
   per-statement state: constants staged on one thread are invisible to another, and the
   counter is never reset, so aliases are unique per builder instance, not per query.
+
+Optional builder field `zoneId`: time zone of expressions, null → JVM zone. See change: JNG-6485.

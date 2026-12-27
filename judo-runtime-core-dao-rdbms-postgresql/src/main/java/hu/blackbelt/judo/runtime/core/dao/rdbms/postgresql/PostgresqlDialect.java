@@ -20,7 +20,16 @@ package hu.blackbelt.judo.runtime.core.dao.rdbms.postgresql;
  * #L%
  */
 
+import hu.blackbelt.judo.runtime.core.PlatformTimeZone;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.Dialect;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 
 public class PostgresqlDialect implements Dialect {
     @Override
@@ -31,5 +40,35 @@ public class PostgresqlDialect implements Dialect {
     @Override
     public String getDualTable() {
         return null;
+    }
+
+    /**
+     * Checks that the database knows the zone. PostgreSQL has its own time zone data, an unknown zone would fail every query
+     * that uses it.
+     */
+    @Override
+    public void prepareTimeZone(final DataSource dataSource, final ZoneId zoneId) {
+        if (PlatformTimeZone.isUtc(zoneId)) {
+            return;
+        }
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("SELECT CAST('2000-01-01 00:00:00' AS TIMESTAMP) AT TIME ZONE " + zoneLiteral(zoneId));
+        } catch (SQLException ex) {
+            throw new IllegalStateException("PostgreSQL cannot use the time zone: " + zoneId, ex);
+        }
+    }
+
+    /**
+     * SQL literal of a zone, for {@code AT TIME ZONE}. A fixed offset has to be an interval: as a text its sign is reversed.
+     *
+     * @param zoneId zone
+     * @return SQL literal
+     */
+    public static String zoneLiteral(final ZoneId zoneId) {
+        if (!zoneId.getRules().isFixedOffset()) {
+            return "'" + zoneId.getId().replace("'", "''") + "'";
+        }
+        final ZoneOffset offset = zoneId.getRules().getOffset(Instant.EPOCH);
+        return "INTERVAL '" + offset.getTotalSeconds() + " seconds'";
     }
 }

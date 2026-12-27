@@ -8,3 +8,5 @@
 ## Persisted query model
 
 `queryModelMode` (`auto` default). See change: persisted-query-model
+
+`platformZoneId` option (null → JVM zone): expressions, `Date!now()`, `Time!now()`. See change: JNG-6485.
