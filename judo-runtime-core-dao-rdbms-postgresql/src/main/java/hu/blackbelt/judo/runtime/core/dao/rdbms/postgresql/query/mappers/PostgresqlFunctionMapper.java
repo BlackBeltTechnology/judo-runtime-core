@@ -71,8 +71,8 @@ public class PostgresqlFunctionMapper extends FunctionMapper {
 
         getFunctionBuilderMap().put(FunctionSignature.TIMESTAMP_TO_STRING, c -> {
             String timestamp = "REPLACE(TO_CHAR(" + toLocal("{0}") + ", ''YYYY-MM-DD HH24:MI<second>''), '' '', ''T'') ";
-            String fractionalPartRequired = "FLOOR(EXTRACT(SECOND FROM {0})) < EXTRACT(SECOND FROM {0}) ";
-            String secondPartRequired = "EXTRACT(SECOND FROM {0}) > 0 ";
+            String fractionalPartRequired = "FLOOR(EXTRACT(SECOND FROM " + toLocal("{0}") + ")) < EXTRACT(SECOND FROM " + toLocal("{0}") + ") ";
+            String secondPartRequired = "EXTRACT(SECOND FROM " + toLocal("{0}") + ") > 0 ";
 
             return c.builder.pattern("(CASE " +
                                          "WHEN " + fractionalPartRequired + " THEN " + timestamp.replace("<second>", ":SS.FF3") +

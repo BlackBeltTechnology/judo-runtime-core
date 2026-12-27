@@ -28,6 +28,7 @@ import hu.blackbelt.judo.runtime.core.dispatcher.VariableResolverManager;
 import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -81,9 +82,9 @@ public class DefaultVariableResolver implements VariableResolver, VariableResolv
 
     private Object supply(final Supplier<?> supplier) {
         if (supplier instanceof InstantSupplier) {
-            return RequestInstant.get()
-                    .<Object>map(((InstantSupplier<?>) supplier)::get)
-                    .orElseGet(supplier);
+            // null is a valid result of the supplier, so it must not be mapped inside the Optional
+            final Optional<Instant> instant = RequestInstant.get();
+            return instant.isPresent() ? ((InstantSupplier<?>) supplier).get(instant.get()) : supplier.get();
         }
         return supplier.get();
     }

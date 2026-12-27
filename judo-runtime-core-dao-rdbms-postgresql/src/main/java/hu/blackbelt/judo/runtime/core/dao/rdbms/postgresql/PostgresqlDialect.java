@@ -25,11 +25,14 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.Dialect;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 
 public class PostgresqlDialect implements Dialect {
     @Override
@@ -43,8 +46,9 @@ public class PostgresqlDialect implements Dialect {
     }
 
     /**
-     * Checks that the database knows the zone. PostgreSQL has its own time zone data, an unknown zone would fail every query
-     * that uses it.
+     * Checks that the database knows the zone and has the same rules as Java. PostgreSQL has its own time zone data, an unknown
+     * zone would fail every query that uses it. {@code CET}, {@code EET}, {@code MET} and {@code WET} are abbreviations without
+     * daylight saving time in PostgreSQL, so their summer results would be an hour off.
      */
     @Override
     public void prepareTimeZone(final DataSource dataSource, final ZoneId zoneId) {
@@ -52,7 +56,18 @@ public class PostgresqlDialect implements Dialect {
             return;
         }
         try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
-            statement.execute("SELECT CAST('2000-01-01 00:00:00' AS TIMESTAMP) AT TIME ZONE " + zoneLiteral(zoneId));
+            for (LocalDateTime utc : List.of(LocalDateTime.of(2020, 1, 15, 12, 0), LocalDateTime.of(2020, 7, 15, 12, 0))) {
+                try (ResultSet resultSet = statement.executeQuery("SELECT CAST('" + utc + "' AS TIMESTAMP) AT TIME ZONE 'UTC' AT TIME ZONE "
+                        + zoneLiteral(zoneId))) {
+                    resultSet.next();
+                    final LocalDateTime local = resultSet.getObject(1, LocalDateTime.class);
+                    final LocalDateTime expected = utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(zoneId).toLocalDateTime();
+                    if (!expected.equals(local)) {
+                        throw new IllegalStateException("The time zone " + zoneId + " is different in PostgreSQL: " + utc + " UTC is "
+                                + local + " instead of " + expected + ". Use the name of a region, for example Europe/Budapest.");
+                    }
+                }
+            }
         } catch (SQLException ex) {
             throw new IllegalStateException("PostgreSQL cannot use the time zone: " + zoneId, ex);
         }

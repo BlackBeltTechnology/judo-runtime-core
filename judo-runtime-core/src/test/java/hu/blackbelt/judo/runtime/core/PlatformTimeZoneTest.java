@@ -54,4 +54,16 @@ class PlatformTimeZoneTest {
         assertFalse(PlatformTimeZone.isUtc(ZoneId.of("Europe/London")));
         assertFalse(PlatformTimeZone.isUtc(ZoneId.of("+02:00")));
     }
+
+    @Test
+    void onlyTzThatJavaCannotUseIsUnknown() {
+        final ZoneId gmt = ZoneId.of("GMT");
+        assertTrue(PlatformTimeZone.isUnknownTz("Europe/Budapst", gmt));
+        // -Duser.timezone=GMT is stronger than a valid TZ
+        assertFalse(PlatformTimeZone.isUnknownTz("Europe/Budapest", gmt));
+        assertFalse(PlatformTimeZone.isUnknownTz(":Europe/Budapest", gmt));
+        assertFalse(PlatformTimeZone.isUnknownTz("Etc/GMT", gmt));
+        assertFalse(PlatformTimeZone.isUnknownTz(null, gmt));
+        assertFalse(PlatformTimeZone.isUnknownTz("Europe/Budapst", ZoneId.of("Europe/Budapest")));
+    }
 }

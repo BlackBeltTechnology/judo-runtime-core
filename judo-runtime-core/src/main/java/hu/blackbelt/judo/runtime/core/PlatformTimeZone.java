@@ -70,8 +70,23 @@ public final class PlatformTimeZone {
 
         // Java does not refuse an unknown TZ, it uses GMT
         final String tz = System.getenv("TZ");
-        if ("GMT".equals(zoneId.getId()) && tz != null && !tz.isBlank() && !tz.contains("GMT")) {
+        if (isUnknownTz(tz, zoneId)) {
             log.warn("Unknown time zone in TZ environment variable, GMT is used: {}", tz);
+        }
+    }
+
+    /**
+     * GMT itself does not mean that TZ is unknown, {@code -Duser.timezone=GMT} can override a valid TZ.
+     */
+    static boolean isUnknownTz(final String tz, final ZoneId jvmZone) {
+        if (tz == null || tz.isBlank() || tz.contains("GMT") || !"GMT".equals(jvmZone.getId())) {
+            return false;
+        }
+        try {
+            ZoneId.of(tz.startsWith(":") ? tz.substring(1) : tz);
+            return false;
+        } catch (DateTimeException ex) {
+            return true;
         }
     }
 
