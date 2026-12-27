@@ -23,15 +23,15 @@ package hu.blackbelt.judo.runtime.core.dispatcher.environment;
 
 import lombok.*;
 
+import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
-import java.util.function.Supplier;
 
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class CurrentTimeProvider implements Supplier<LocalTime> {
+public class CurrentTimeProvider implements InstantSupplier<LocalTime> {
 
     @Builder.Default
     @Setter
@@ -39,6 +39,11 @@ public class CurrentTimeProvider implements Supplier<LocalTime> {
 
     @Override
     public LocalTime get() {
-        return LocalTime.now(zoneId).truncatedTo(ChronoUnit.MILLIS);
+        return get(Instant.now());
+    }
+
+    @Override
+    public LocalTime get(final Instant instant) {
+        return LocalTime.ofInstant(instant, zoneId).truncatedTo(ChronoUnit.MILLIS);
     }
 }

@@ -20,6 +20,8 @@ package hu.blackbelt.judo.runtime.core.spring;
  * #L%
  */
 
+import hu.blackbelt.judo.runtime.core.PlatformTimeZone;
+import java.time.ZoneId;
 import hu.blackbelt.judo.dao.api.DAO;
 import hu.blackbelt.judo.dao.api.IdentifierProvider;
 import hu.blackbelt.judo.dao.api.PayloadValidator;
@@ -105,6 +107,13 @@ public class JudoDefaultSpringConfiguration {
     private PersistedQueryModel persistedQueryModel;
 
     /** Query model mode: {@code auto} (default), {@code load} or {@code build}. */
+    /**
+     * Time zone of the expressions, {@code Date!now()} and {@code Time!now()}. It can be set with the
+     * {@code JUDO_PLATFORM_DEFAULT_ZONE_ID} environment variable too. The default zone of the JVM is used if it is empty.
+     */
+    @Value("${judo.platform.default-zone-id:}")
+    private String platformZoneId;
+
     @Value("${judo.queryModel.mode:auto}")
     private String queryModelMode;
 
@@ -228,6 +237,7 @@ public class JudoDefaultSpringConfiguration {
                 .variableResolver(variableResolver)
                 .mapperFactory(mapperFactory)
                 .dialect(dialect)
+                .zoneId(PlatformTimeZone.resolve(platformZoneId))
                 .build();
     }
 
@@ -425,10 +435,12 @@ public class JudoDefaultSpringConfiguration {
     @Bean
     @SuppressWarnings({ "rawtypes", "unchecked" })
     public VariableResolver getVariableResolver() {
+        final ZoneId zoneId = PlatformTimeZone.resolve(platformZoneId);
+        PlatformTimeZone.logResolved(platformZoneId);
         DefaultVariableResolver variableResolver = new DefaultVariableResolver(dataTypeManager, context);
         variableResolver.registerSupplier("SYSTEM", "current_timestamp", new CurrentTimestampProvider(), false);
-        variableResolver.registerSupplier("SYSTEM", "current_date", new CurrentDateProvider(), false);
-        variableResolver.registerSupplier("SYSTEM", "current_time", new CurrentTimeProvider(), false);
+        variableResolver.registerSupplier("SYSTEM", "current_date", new CurrentDateProvider(zoneId), false);
+        variableResolver.registerSupplier("SYSTEM", "current_time", new CurrentTimeProvider(zoneId), false);
         variableResolver.registerFunction("ENVIRONMENT", new EnvironmentVariableProvider(), true);
         variableResolver.registerFunction("SEQUENCE", new SequenceProvider(sequence), false);
         variableResolver.registerFunction("REQUEST", new RequestParametersVariableProvider(context), false);

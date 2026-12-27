@@ -30,6 +30,7 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.query.mappers.MapperFactory;
 import org.mockito.Mockito;
 
 import javax.sql.DataSource;
+import java.time.ZoneId;
 
 /**
  * Test helper. The bindings a database module would provide, so that the injector of {@link JudoDefaultModule} validates
@@ -38,7 +39,12 @@ import javax.sql.DataSource;
 final class TestBindings extends AbstractModule {
     @Override
     protected void configure() {
-        bind(Dialect.class).toInstance(new HsqldbDialect());
+        bind(Dialect.class).toInstance(new HsqldbDialect() {
+            @Override
+            public void prepareTimeZone(final DataSource dataSource, final ZoneId zoneId) {
+                // there is no database
+            }
+        });
         bind(DataSource.class).toInstance(Mockito.mock(DataSource.class));
         bind(RdbmsInit.class).toInstance(Mockito.mock(RdbmsInit.class));
         bind(RdbmsParameterMapper.class).toInstance(Mockito.mock(RdbmsParameterMapper.class));

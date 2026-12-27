@@ -23,16 +23,17 @@ package hu.blackbelt.judo.runtime.core.dispatcher.environment;
 import lombok.*;
 
 import java.time.*;
-import java.util.function.Supplier;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Current timestamp in UTC. Stored timestamps are UTC by convention and are serialized as such, so unlike
  * {@link CurrentDateProvider} and {@link CurrentTimeProvider} this does not depend on any configured time zone.
+ * Truncated to milliseconds, the precision that survives a round trip through the database and a browser client.
  */
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class CurrentTimestampProvider implements Supplier<LocalDateTime> {
+public class CurrentTimestampProvider implements InstantSupplier<LocalDateTime> {
 
     /**
      * Not used, kept for callers that still configure it: timestamps are stored in UTC.
@@ -43,6 +44,11 @@ public class CurrentTimestampProvider implements Supplier<LocalDateTime> {
 
     @Override
     public LocalDateTime get() {
-        return LocalDateTime.now(ZoneOffset.UTC);
+        return get(Instant.now());
+    }
+
+    @Override
+    public LocalDateTime get(final Instant instant) {
+        return LocalDateTime.ofInstant(instant, ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
     }
 }
