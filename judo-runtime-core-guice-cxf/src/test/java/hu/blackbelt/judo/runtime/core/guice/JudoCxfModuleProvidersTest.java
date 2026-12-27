@@ -36,7 +36,9 @@ import javax.ws.rs.ApplicationPath;
 import javax.ws.rs.GET;
 import javax.ws.rs.Path;
 import javax.ws.rs.Produces;
+import javax.ws.rs.WebApplicationException;
 import javax.ws.rs.core.Application;
+import javax.ws.rs.core.Response;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -80,6 +82,13 @@ class JudoCxfModuleProvidersTest {
         @Produces("application/json")
         public Value fail() {
             throw new IllegalStateException("internal detail");
+        }
+
+        @GET
+        @Path("conflict")
+        @Produces("application/json")
+        public Value conflict() {
+            throw new WebApplicationException(Response.status(409).entity("own answer").build());
         }
     }
 
@@ -152,6 +161,17 @@ class JudoCxfModuleProvidersTest {
     void runtimeExceptionDetailsAreReturnedWhenEnabled() throws Exception {
         start(JudoCxfModule.builder().cxfReturnRuntimeExceptions(true).build());
         assertThat(call("GET", "fail").body(), containsString("internal detail"));
+    }
+
+    @Test
+    void httpErrorOfTheApplicationIsKept() throws Exception {
+        start(JudoCxfModule.builder().build());
+
+        final HttpResponse<String> response = call("GET", "conflict");
+
+        assertThat(response.statusCode(), equalTo(409));
+        assertThat(response.body(), equalTo("own answer"));
+        assertThat(call("GET", "unknown").statusCode(), equalTo(404));
     }
 
     @Test
