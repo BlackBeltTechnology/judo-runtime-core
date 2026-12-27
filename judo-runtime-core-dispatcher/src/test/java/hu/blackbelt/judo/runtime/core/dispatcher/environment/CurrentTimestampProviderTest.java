@@ -24,11 +24,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.TimeZone;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
@@ -63,8 +66,17 @@ class CurrentTimestampProviderTest {
         assertCurrentUtc(CurrentTimestampProvider.builder().zoneId(TOKYO).build());
     }
 
+    /**
+     * PostgreSQL rounds nanoseconds up to microseconds and browsers cut them to milliseconds.
+     */
+    @Test
+    void truncatesToMilliseconds() {
+        assertEquals(LocalDateTime.parse("2026-11-17T12:46:20.999"),
+                new CurrentTimestampProvider().get(Instant.parse("2026-11-17T12:46:20.999999999Z")));
+    }
+
     private static void assertCurrentUtc(CurrentTimestampProvider provider) {
-        LocalDateTime before = LocalDateTime.now(ZoneOffset.UTC);
+        LocalDateTime before = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
         LocalDateTime actual = provider.get();
         LocalDateTime after = LocalDateTime.now(ZoneOffset.UTC);
 

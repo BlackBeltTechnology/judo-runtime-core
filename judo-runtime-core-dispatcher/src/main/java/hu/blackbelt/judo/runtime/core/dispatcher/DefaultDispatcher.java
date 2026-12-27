@@ -39,6 +39,7 @@ import hu.blackbelt.judo.runtime.core.DataTypeManager;
 import hu.blackbelt.judo.runtime.core.MetricsCancelToken;
 import hu.blackbelt.judo.runtime.core.MetricsCollector;
 import hu.blackbelt.judo.runtime.core.dispatcher.behaviours.*;
+import hu.blackbelt.judo.runtime.core.dispatcher.environment.RequestInstant;
 import hu.blackbelt.judo.runtime.core.dispatcher.converters.FileTypeFormatter;
 import hu.blackbelt.judo.runtime.core.dispatcher.security.ActorResolver;
 import hu.blackbelt.judo.runtime.core.dispatcher.security.IdentifierSigner;
@@ -619,6 +620,7 @@ public class DefaultDispatcher implements Dispatcher {
         if (exposed) {
             context.removeAll();
         }
+        final boolean requestInstantOwner = RequestInstant.open();
 
         try (MetricsCancelToken ignored = metricsCollector.start(METRICS_DISPATCHER)) {
             exchange.put("__operationFullyQualifiedName", operationFullyQualifiedName);
@@ -815,6 +817,9 @@ public class DefaultDispatcher implements Dispatcher {
         } catch (RuntimeException | ExecutionException ex) {
             throw new InternalServerException("Operation failed", ex);
         } finally {
+            if (requestInstantOwner) {
+                RequestInstant.close();
+            }
             processMetrics(result);
             final long duration = System.nanoTime() - startTs;
             if (log.isDebugEnabled()) {
