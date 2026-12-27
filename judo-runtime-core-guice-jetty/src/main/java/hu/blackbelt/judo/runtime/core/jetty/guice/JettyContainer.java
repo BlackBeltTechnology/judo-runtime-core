@@ -92,21 +92,16 @@ public class JettyContainer {
             log.info(String.format("HTTP Server now running on http://localhost:%s", port));
 
         } catch (Exception e) {
-            log.error("Unable to start webserver", e);
             stop();
-            log.error("The webServer was not started.");
+            throw new IllegalStateException("Unable to start the web server on port " + port, e);
         }
     }
 
     public void stop() {
         if (webServer != null) {
-            if (!webServer.isRunning()) {
-                return;
-            }
             try {
-                while (!webServer.isStopped()) {
-                    webServer.stop();
-                }
+                // also after a failed start: the threads of the pool are not daemons
+                webServer.stop();
             } catch (Exception e) {
                 log.error("Unable to stop the running server.", e);
             }

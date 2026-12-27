@@ -35,6 +35,9 @@ public class TransformationTraceServiceProvider implements Provider<Transformati
     public TransformationTraceService get() {
         TransformationTraceService transformationTraceService = new TransformationTraceServiceImpl();
         transformationTraceService.add(models.getAsm2rdbms());
+        if (models.getAsm2keycloak() != null) {
+            transformationTraceService.add(models.getAsm2keycloak());
+        }
         return transformationTraceService;
     }
 }

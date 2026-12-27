@@ -12,3 +12,7 @@
 - Locator: `<modelName>-query.model` next to the other files. `exists(URI)` never reads it: `file:` -> `File.isFile()`, `jar:` -> `JarURLConnection.getJarEntry()`, other protocols -> open and close. Present -> `new PersistedQueryModel(modelName, () -> uri.toURL().openStream())`; absent -> `null`. A corrupt file is still located (the decision reads it).
 - Works the same for `loadFromDirectory`, `loadFromClassloader` and `loadFromURL` (they all end in `loadFromURL`).
 - Tests: `src/test/java/.../guice/JudoModelLoaderQueryModelTest.java` (dir / classpath jar / URL x present / absent / corrupt / stale).
+
+## Keycloak (JNG-6487)
+
+- `loadKeycloak` true: reads `<modelName>-keycloak.model` and `<modelName>-asm2keycloak.model`. Test: `JudoModelLoaderKeycloakTest`.

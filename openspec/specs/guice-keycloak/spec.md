@@ -95,6 +95,11 @@ The module SHALL support retry and exponential backoff configuration for the rea
 - **WHEN** `configureOptions()` is invoked
 - **THEN** `@KeycloakRealmSynchronizerRetryMaxAttempts` SHALL resolve to `5`, `@KeycloakRealmSynchronizerRetryExponentialBackoff` to `true`, `@KeycloakRealmSynchronizerRetryWaitDuration` to `2000L`
 
+#### Scenario: Settings reach the realm synchronizer
+- **GIVEN** a `JudoKeycloakModule` with non-default realm synchronizer settings
+- **WHEN** the injector creates the `KeycloakRealmSynchronizer`
+- **THEN** it SHALL use the configured settings
+
 ### Requirement: Extension Point
 The module SHALL provide an empty `configureAdditional()` method that subclasses can override to add custom bindings.
 

@@ -21,6 +21,7 @@ package hu.blackbelt.judo.runtime.core.jaxrs.cxf.server.guice;
  */
 
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.inject.AbstractModule;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
@@ -129,6 +130,8 @@ public class JudoCxfModule extends AbstractModule {
         }
         configureOptions();
         configureClientExceptionMapper();
+        configureRuntimeExceptionMapper();
+        configureObjectMapper();
         configurePayloadMessageBodyWriter();
         configureCrossOriginResourceSharingFilter();
         configureSetDefaultContentTypePreMatchContainerRequestFilter();
@@ -175,6 +178,14 @@ public class JudoCxfModule extends AbstractModule {
 
     protected void configureClientExceptionMapper() {
         providersBinder.addBinding().toProvider(ClientExceptionMapperProvider.class).asEagerSingleton();
+    }
+
+    protected void configureRuntimeExceptionMapper() {
+        providersBinder.addBinding().toProvider(RuntimeExceptionMapperProvider.class).asEagerSingleton();
+    }
+
+    protected void configureObjectMapper() {
+        bind(ObjectMapper.class).toProvider(ExtendedObjectMapperProvider.class).in(Singleton.class);
     }
 
     protected void configurePayloadMessageBodyWriter() {
