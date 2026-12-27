@@ -177,6 +177,19 @@ The DAO SHALL track creation and modification metadata (timestamp, username, use
 - **WHEN** `UpdateStatementExecutor` builds the UPDATE SQL
 - **THEN** the SQL SHALL update `UPDATE_TIMESTAMP`, `UPDATE_USERNAME`, `UPDATE_USER_ID`, and increment `VERSION` by 1
 
+#### Scenario: Metadata timestamps are UTC
+- **GIVEN** a JVM running in a time zone other than UTC
+- **WHEN** an entity instance is created or updated
+- **THEN** `CREATE_TIMESTAMP` and `UPDATE_TIMESTAMP` SHALL hold the current UTC time truncated to milliseconds
+
+### Requirement: Timestamps are independent of the JVM time zone
+The DAO SHALL return stored timestamps unchanged, regardless of the time zone of the JVM.
+
+#### Scenario: Timestamp in the daylight saving gap of the JVM zone
+- **GIVEN** a JVM in Europe/Budapest and a stored timestamp 2026-03-29T02:30
+- **WHEN** the instance is queried
+- **THEN** the attribute SHALL be 2026-03-29T02:30
+
 ### Requirement: Uniqueness Constraint Validation
 The DAO SHALL validate uniqueness of identifier-type attributes before persisting changes.
 

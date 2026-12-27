@@ -29,7 +29,7 @@ The dispatcher module is the central request processing engine of JUDO Runtime C
 ### Environment Variables
 - `VariableResolverManager` (interface) and `DefaultVariableResolver` manage runtime variable providers (suppliers and functions) with optional caching.
 - Built-in providers: `CurrentDateProvider`, `CurrentTimeProvider`, `CurrentTimestampProvider`, `EnvironmentVariableProvider`, `PrincipalVariableProvider`, `ActorVariableProvider`, `AccessTokenVariableProvider`, `RequestParametersVariableProvider`, `SequenceProvider`.
-- `CurrentTimestampProvider` always returns UTC, the storage convention of timestamps. The configured zone applies to `CurrentDateProvider` and `CurrentTimeProvider` only.
+- `CurrentTimestampProvider` always returns UTC truncated to milliseconds, the storage convention of timestamps. The configured zone applies to `CurrentDateProvider` and `CurrentTimeProvider` only.
 
 ### Interceptors
 - `OperationCallInterceptor` and `OperationCallInterceptorProvider` allow pre/post interceptors on behaviour calls via `CallInterceptorUtil`.
@@ -206,6 +206,29 @@ A public member is any structural feature of the type (including inherited ones)
 - **GIVEN** no supplier or function registered for the requested category/key
 - **WHEN** `resolve` is called
 - **THEN** null is returned and a warning is logged
+
+### Requirement: Current date, time and timestamp share the instant of the request
+`SYSTEM.current_timestamp`, `SYSTEM.current_date` and `SYSTEM.current_time` SHALL be derived from one instant during the outermost dispatcher call, and from the system clock when no dispatcher call is running.
+
+#### Scenario: Repeated use in a request
+- **GIVEN** a running dispatcher call
+- **WHEN** `current_timestamp` is resolved several times, also by operations called from the first one
+- **THEN** every result is the same value
+
+#### Scenario: Date and timestamp around midnight
+- **GIVEN** the configured zone is Europe/Budapest and the request started at 2026-07-15T22:30:00Z
+- **WHEN** the variables are resolved
+- **THEN** `current_timestamp` is 2026-07-15T22:30, `current_date` is 2026-07-16 and `current_time` is 00:30
+
+#### Scenario: Request finished
+- **GIVEN** a thread that has finished a dispatcher call, successfully or with an exception
+- **WHEN** `current_timestamp` is resolved again
+- **THEN** the value follows the system clock
+
+#### Scenario: Other threads
+- **GIVEN** a running dispatcher call that started another thread
+- **WHEN** `current_timestamp` is resolved on the other thread
+- **THEN** the value follows the system clock
 
 ### Requirement: Interceptor Pre/Post Call Hooks
 The dispatcher SHALL support operation call interceptors that can modify input parameters before execution and transform results after execution.
