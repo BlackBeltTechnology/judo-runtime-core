@@ -24,6 +24,11 @@
 		</dependencies>
 	</dependencyManagement>
 
+    <properties>
+        <!-- Guice 5.1 cannot report its errors on Java 21: a class whose injector fails counts as 0 tests. Do not pass then. -->
+        <failIfNoTests>true</failIfNoTests>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>hu.blackbelt.judo.runtime</groupId>
@@ -63,6 +68,19 @@
         <dependency>
             <groupId>hu.blackbelt.judo.runtime</groupId>
             <artifactId>judo-runtime-core-dao-rdbms-liquibase</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>hu.blackbelt.judo.runtime</groupId>
+            <artifactId>judo-runtime-core-jackson</artifactId>
+        </dependency>
+
+        <!-- The JUDO ObjectMapper registers JSR353Module, which needs a javax.json implementation. Karaf provides its own. -->
+        <dependency>
+            <groupId>org.glassfish</groupId>
+            <artifactId>javax.json</artifactId>
+            <version>1.1.4</version>
+            <scope>runtime</scope>
         </dependency>
 
         <dependency>

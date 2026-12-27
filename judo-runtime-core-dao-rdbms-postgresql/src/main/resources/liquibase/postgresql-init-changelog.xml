@@ -26,6 +26,20 @@
    http://www.liquibase.org/xml/ns/dbchangelog
    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd">
 
+    <!-- Liquibase "drop all" keeps functions: remove those of a dropped database, before they are created again.
+         Never on a database where create-min-max.sql has already run, because it would not run again. -->
+    <changeSet id="drop-min-max-uuid-functions-of-dropped-database" author="judo" dbms="postgresql">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">select count(*) from databasechangelog where filename = 'liquibase/create-min-max.sql'</sqlCheck>
+        </preConditions>
+        <sql>
+            drop function if exists min_uuid(uuid, uuid) cascade;
+            drop function if exists max_uuid(uuid, uuid) cascade;
+        </sql>
+    </changeSet>
+
+    <!-- The same file is in judo-services-persistence-postgresql (Karaf). Keep them byte-identical, including the
+         header: Liquibase stores its checksum, and a difference prevents the start on a database of the other runtime. -->
     <include file="create-min-max.sql"
              relativeToChangelogFile="true" />
 </databaseChangeLog>

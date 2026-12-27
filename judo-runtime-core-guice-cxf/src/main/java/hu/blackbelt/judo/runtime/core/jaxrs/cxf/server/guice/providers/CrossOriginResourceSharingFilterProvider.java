@@ -28,13 +28,13 @@ public class CrossOriginResourceSharingFilterProvider implements Provider<CrossO
     @Inject(optional = true)
     @CxfConfigurations.CxfCorsAllowHeaders
     @Nullable
-    String corsAllowHeaders = "Content-Type,Origin,Accept,Authorization,X-Judo-SignedIdentifier,X-Judo-CountRecords";
+    String corsAllowHeaders = "Content-Type,Origin,Accept,Authorization,X-Judo-SignedIdentifier,X-Judo-CountRecords,X-Judo-Mask,X-Judo-RequestParameters,X-Judo-MarkSelectedRangeItems";
 
     // @AttributeDefinition(name = "CORS expose headers", description = "Comma-separated list of Access-Control-Expose-Headers")
     @Inject(optional = true)
     @CxfConfigurations.CxfCorsExposeHeaders
     @Nullable
-    String corsExposeHeaders ="X-Exchange-Id,X-Fault,X-Judo-Count";
+    String corsExposeHeaders ="Content-Disposition,X-Exchange-Id,X-Fault,X-Judo-Count";
 
     // @AttributeDefinition(name = "CORS max age", description = "Access-Control-Max-Age")
     @Inject(optional = true)
@@ -63,7 +63,10 @@ public class CrossOriginResourceSharingFilterProvider implements Provider<CrossO
     @Override
     public CrossOriginResourceSharingFilter get() {
         CrossOriginResourceSharingFilter crossOriginResourceSharingFilter = new CrossOriginResourceSharingFilter();
-        crossOriginResourceSharingFilter.setAllowOrigins(Arrays.stream(corsAllowOrigin.split(",")).map(s -> s.trim()).toList());
+        // CXF compares origins literally: an empty list allows every origin, "*" in the list allows none
+        if (!"*".equals(corsAllowOrigin)) {
+            crossOriginResourceSharingFilter.setAllowOrigins(Arrays.stream(corsAllowOrigin.split(",")).map(s -> s.trim()).toList());
+        }
         crossOriginResourceSharingFilter.setAllowCredentials(corsAllowCredentials);
         crossOriginResourceSharingFilter.setAllowHeaders(Arrays.stream(corsAllowHeaders.split(",")).map(s -> s.trim()).toList());
         crossOriginResourceSharingFilter.setExposeHeaders(Arrays.stream(corsExposeHeaders.split(",")).map(s -> s.trim()).toList());
@@ -71,6 +74,6 @@ public class CrossOriginResourceSharingFilterProvider implements Provider<CrossO
         crossOriginResourceSharingFilter.setBlockCorsIfUnauthorized(corsBlockIfUnauthorized);
         crossOriginResourceSharingFilter.setDefaultOptionsMethodsHandlePreflight(corsDefaultOptionsMethodsHandlePreflight);
         crossOriginResourceSharingFilter.setPreflightErrorStatus(corsPrefligthErrorStatus);
-        return new CrossOriginResourceSharingFilter();
+        return crossOriginResourceSharingFilter;
     }
 }

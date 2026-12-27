@@ -14,7 +14,18 @@ import java.time.LocalDateTime;
 
 public class ObjectMapperFactory {
 
+    /**
+     * The JUDO mapper plus every Jackson module found with {@link java.util.ServiceLoader}.
+     */
     public static ObjectMapper createObjectMapper() {
+        return createObjectMapperWithoutDiscovery().findAndRegisterModules();
+    }
+
+    /**
+     * The JUDO mapper only. For a flat classpath, where the discovery would also register unrelated modules, and one
+     * that does not fit (for example a {@code jakarta} module without its API) prevents the start.
+     */
+    public static ObjectMapper createObjectMapperWithoutDiscovery() {
         SimpleModule customSerializerModule = new SimpleModule()
                 .addSerializer(LocalDateTime.class, new LocalDateTimeSerializer())
                 .addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer());
@@ -26,7 +37,6 @@ public class ObjectMapperFactory {
                 .registerModule(new JSR353Module())
                 .registerModule(customSerializerModule);
 
-        mapper.findAndRegisterModules();
         mapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
         return mapper;
     }

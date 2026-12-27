@@ -24,6 +24,11 @@
 		</dependencies>
 	</dependencyManagement>
 
+    <properties>
+        <!-- Guice 5.1 cannot report its errors on Java 21: a class whose injector fails counts as 0 tests. Do not pass then. -->
+        <failIfNoTests>true</failIfNoTests>
+    </properties>
+
     <dependencies>
 
         <dependency>

@@ -48,6 +48,11 @@ The `ObjectMapper` SHALL call `findAndRegisterModules()` to automatically discov
 - **WHEN** `ObjectMapperFactory.createObjectMapper()` is invoked
 - **THEN** the additional module is discovered and registered on the returned `ObjectMapper`
 
+#### Scenario: Discovery is not wanted
+- **GIVEN** an additional Jackson module JAR is present on the classpath
+- **WHEN** `ObjectMapperFactory.createObjectMapperWithoutDiscovery()` is invoked
+- **THEN** only the JUDO modules are registered
+
 ### Requirement: LocalDateTime serialization to ISO offset format
 `LocalDateTimeSerializer` SHALL serialize a `LocalDateTime` value as an ISO 8601 offset date-time string with UTC offset using `DateTimeFormatter.ISO_OFFSET_DATE_TIME`.
 
