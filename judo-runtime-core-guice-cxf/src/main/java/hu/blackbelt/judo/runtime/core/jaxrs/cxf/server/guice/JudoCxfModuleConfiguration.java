@@ -28,9 +28,9 @@ public class JudoCxfModuleConfiguration {
     @Builder.Default
     Boolean cxfLogException = true;
     @Builder.Default
-    Boolean cxfReturnRuntimeExceptions = true;
+    Boolean cxfReturnRuntimeExceptions = false;
     @Builder.Default
-    Boolean cxfIncludeBusinessCause = true;
+    Boolean cxfIncludeBusinessCause = false;
     @Builder.Default
     String cxfDefaultRequestContentType = SetDefaultContentTypePreMatchContainerRequestFilter.APPLICTION_JSON;
     @Builder.Default
@@ -38,9 +38,9 @@ public class JudoCxfModuleConfiguration {
     @Builder.Default
     Boolean corsAllowCredentials = true;
     @Builder.Default
-    String corsAllowHeaders = "Content-Type,Origin,Accept,Authorization,X-Judo-SignedIdentifier,X-Judo-CountRecords";
+    String corsAllowHeaders = "Content-Type,Origin,Accept,Authorization,X-Judo-SignedIdentifier,X-Judo-CountRecords,X-Judo-Mask,X-Judo-RequestParameters,X-Judo-MarkSelectedRangeItems";
     @Builder.Default
-    String corsExposeHeaders = "X-Exchange-Id,X-Fault,X-Judo-Count";
+    String corsExposeHeaders = "Content-Disposition,X-Exchange-Id,X-Fault,X-Judo-Count";
     @Builder.Default
     Integer corsMaxAge = -1;
     @Builder.Default

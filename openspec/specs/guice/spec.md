@@ -102,10 +102,23 @@ Each service binding in `JudoDefaultModule` SHALL support instance override: if 
 - **WHEN** `JudoModelLoader.loadFromDirectory(modelName, directory, dialect, loadKeycloak)` is called
 - **THEN** models SHALL be loaded using the directory URI as the base
 
+#### Scenario: Load a model with Keycloak
+- **GIVEN** a model set with `{modelName}-keycloak.model` and `{modelName}-asm2keycloak.model`
+- **WHEN** it is loaded with `loadKeycloak` set to `true`
+- **THEN** the Keycloak model SHALL be loaded, and `TransformationTraceService` SHALL resolve actor attributes to Keycloak attributes
+
 #### Scenario: Empty model loader for testing
 - **GIVEN** a request for an empty model set
 - **WHEN** `JudoModelLoader.empty()` is called
 - **THEN** empty but valid ASM, RDBMS, Measure, Expression, Liquibase, and Keycloak models SHALL be created with default structures
+
+### Requirement: Variables of the Current User
+The default `VariableResolver` SHALL resolve the categories `ACTOR`, `PRINCIPAL` and `USER`.
+
+#### Scenario: Actor attribute
+- **GIVEN** a request of a logged-in actor
+- **WHEN** variable `userName` of category `ACTOR` is resolved
+- **THEN** the attribute of the actor SHALL be returned
 
 ### Requirement: Component Scanning
 `ComponentScanModule` SHALL use the Reflections library to scan a given package for classes annotated with specified annotations and bind them in Guice.

@@ -20,13 +20,19 @@ package hu.blackbelt.judo.runtime.core.guice.dispatcher;
  * #L%
  */
 
+import com.google.common.base.Supplier;
+import com.google.common.base.Suppliers;
 import com.google.inject.Inject;
 import com.google.inject.Provider;
 import hu.blackbelt.judo.dispatcher.api.Context;
+import hu.blackbelt.judo.dispatcher.api.Dispatcher;
 import hu.blackbelt.judo.dispatcher.api.Sequence;
 import hu.blackbelt.judo.dispatcher.api.VariableResolver;
 import hu.blackbelt.judo.runtime.core.DataTypeManager;
 import hu.blackbelt.judo.runtime.core.dispatcher.environment.*;
+import hu.blackbelt.judo.runtime.core.guice.JudoModelLoader;
+
+import java.util.function.Function;
 
 public class DefaultVariableResolverProvider implements Provider<VariableResolver> {
 
@@ -40,6 +46,13 @@ public class DefaultVariableResolverProvider implements Provider<VariableResolve
     @Inject
     Sequence sequence;
 
+    @Inject
+    JudoModelLoader models;
+
+    /** The dispatcher needs this resolver itself, so it is looked up at the first use. */
+    @Inject
+    Provider<Dispatcher> dispatcher;
+
     @SuppressWarnings({ "rawtypes", "unchecked" })
     @Override
     public VariableResolver get() {
@@ -50,6 +63,15 @@ public class DefaultVariableResolverProvider implements Provider<VariableResolve
         variableResolver.registerFunction("ENVIRONMENT", new EnvironmentVariableProvider(), true);
         variableResolver.registerFunction("SEQUENCE", new SequenceProvider(sequence), false);
         variableResolver.registerFunction("REQUEST", new RequestParametersVariableProvider(context), false);
+        variableResolver.registerFunction("ACTOR", new ActorVariableProvider(context), false);
+        variableResolver.registerFunction("USER", new AccessTokenVariableProvider(context), false);
+        final Supplier<PrincipalVariableProvider> principal = Suppliers.memoize(() -> PrincipalVariableProvider.builder()
+                .context(context)
+                .asmModel(models.getAsmModel())
+                .dispatcher(dispatcher.get())
+                .build());
+        variableResolver.registerFunction("PRINCIPAL", (Function<String, Object>) key -> principal.get().apply(key), false);
+
         return variableResolver;
     }
 }

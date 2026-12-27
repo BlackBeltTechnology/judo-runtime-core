@@ -30,6 +30,11 @@ Provides a Google Guice module (`JudoJettyModule`) that configures and manages a
 - **WHEN** `stop()` is called
 - **THEN** the Jetty server SHALL be stopped and `isStopped()` SHALL return true
 
+#### Scenario: Server cannot start
+- **GIVEN** a port that is already in use
+- **WHEN** a `JettyContainer` is constructed
+- **THEN** the construction SHALL fail with the cause, and no Jetty thread SHALL keep running
+
 ### Requirement: Thread Pool Configuration
 `JettyContainer` SHALL configure the Jetty `QueuedThreadPool` with the provided max threads, min threads, and idle timeout values.
 
