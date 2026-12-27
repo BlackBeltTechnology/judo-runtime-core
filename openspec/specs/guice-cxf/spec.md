@@ -43,7 +43,7 @@ The module SHALL use Guice `Multibinder` to allow extensible registration of JAX
 #### Scenario: Providers are registered via Multibinder
 - **GIVEN** a `JudoCxfModule` with default configuration
 - **WHEN** `configure()` completes
-- **THEN** the `@CxfQualifiers.Providers` set SHALL contain bindings for `ClientExceptionMapper`, `PayloadMessageBodyWriter`, `CrossOriginResourceSharingFilter`, `SetDefaultContentTypePreMatchContainerRequestFilter`, `JacksonJaxbJsonProvider`, and `ISO8601DateParamHandler`
+- **THEN** the `@CxfQualifiers.Providers` set SHALL contain bindings for `ClientExceptionMapper`, `RuntimeExceptionMapper`, `PayloadMessageBodyWriter`, `CrossOriginResourceSharingFilter`, `SetDefaultContentTypePreMatchContainerRequestFilter`, `JacksonJaxbJsonProvider`, and `ISO8601DateParamHandler`
 
 #### Scenario: Interceptors are registered via Multibinder
 - **GIVEN** a `JudoCxfModule` with default configuration
@@ -71,6 +71,19 @@ The module SHALL bind CORS configuration parameters via qualified annotations, s
 - **WHEN** the module is configured
 - **THEN** `CrossOriginResourceSharingFilterProvider` SHALL be added to the providers set, and `@CxfCorsAllowOrigin` SHALL resolve to `"*"` and `@CxfCorsAllowCredentials` to `true`
 
+#### Scenario: Only configured origins are allowed
+- **GIVEN** a `JudoCxfModule` with a list of origins in `corsAllowOrigin`
+- **WHEN** a request arrives from an origin that is not in the list
+- **THEN** the response SHALL NOT contain `Access-Control-Allow-Origin`
+
+### Requirement: Runtime Exceptions
+Runtime exceptions of an application SHALL be returned as a JUDO error response. The exception itself SHALL be included only when `cxfReturnRuntimeExceptions` is `true`; the default is `false`.
+
+#### Scenario: Default configuration
+- **GIVEN** a `JudoCxfModule` with default configuration
+- **WHEN** a REST operation throws a runtime exception
+- **THEN** the response SHALL have status 500 and code `INTERNAL_SERVER_ERROR`, without the exception message or stack trace
+
 ### Requirement: CXF Configuration Binding
 The module SHALL bind all CXF operational parameters via qualified annotations from `CxfConfigurations`.
 
@@ -86,3 +99,8 @@ The module SHALL register Jackson JSON serialization support for JAX-RS via `Jac
 - **GIVEN** a `JudoCxfModule` with default configuration
 - **WHEN** the module is configured
 - **THEN** `JacksonJaxbJsonProviderProvider` SHALL be added to the providers multibinder set
+
+#### Scenario: JUDO ObjectMapper is used
+- **GIVEN** a `JudoCxfModule` with default configuration
+- **WHEN** a REST operation returns an object
+- **THEN** null values SHALL be left out, and dates SHALL be written by the JUDO serializers

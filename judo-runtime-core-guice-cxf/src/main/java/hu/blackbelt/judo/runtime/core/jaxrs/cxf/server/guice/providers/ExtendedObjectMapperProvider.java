@@ -20,24 +20,14 @@ package hu.blackbelt.judo.runtime.core.jaxrs.cxf.server.guice.providers;
  * #L%
  */
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.fasterxml.jackson.datatype.jsr353.JSR353Module;
-import com.fasterxml.jackson.module.paramnames.ParameterNamesModule;
 import com.google.inject.Provider;
+import hu.blackbelt.judo.runtime.core.jackson.ObjectMapperFactory;
 
 public class ExtendedObjectMapperProvider implements Provider<ObjectMapper> {
 
     public static ObjectMapper getExtendedObjectMapper() {
-        return new ObjectMapper()
-                .findAndRegisterModules()
-                .registerModule(new ParameterNamesModule())
-                .registerModule(new Jdk8Module())
-                .registerModule(new JavaTimeModule())
-                .registerModule(new JSR353Module())
-                .setSerializationInclusion(JsonInclude.Include.NON_NULL);
+        return ObjectMapperFactory.createObjectMapperWithoutDiscovery();
     }
 
     @Override
