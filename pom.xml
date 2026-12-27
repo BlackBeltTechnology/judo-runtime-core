@@ -75,6 +75,7 @@
 
         <mapper-version>1.0.4.20261208_192443_8aafd4ff_develop</mapper-version>
         <osgi-filestore-version>1.3.1.20261216_001307_7007707c_develop</osgi-filestore-version>
+        <osgi-i18n-version>1.1.0.20261208_194114_ec5be93d_develop</osgi-i18n-version>
 
         <!-- Code Quality-->
         <sonar-maven-plugin-version>3.9.1.2184</sonar-maven-plugin-version>
