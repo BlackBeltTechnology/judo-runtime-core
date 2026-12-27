@@ -70,7 +70,7 @@
         <judo-operation-utils-version>1.1.3.20261209_043905_1828a3eb_develop</judo-operation-utils-version>
 
         <judo-meta-psm-version>1.3.0.20261209_042949_78295aec_develop</judo-meta-psm-version>
-        <judo-tatami-base-version>1.1.6.20261216_041708_59953e78_develop</judo-tatami-base-version>
+        <judo-tatami-base-version>1.1.6.20261227_041737_3e967154_develop</judo-tatami-base-version>
 
         <mapper-version>1.0.4.20261208_192443_8aafd4ff_develop</mapper-version>
         <osgi-filestore-version>1.3.1.20261216_001307_7007707c_develop</osgi-filestore-version>
