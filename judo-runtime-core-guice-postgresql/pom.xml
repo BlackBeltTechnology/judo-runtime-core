@@ -140,4 +140,20 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <!-- Guice 5.1 cannot report its errors on Java 21: a class whose injector fails counts as 0 tests. Do not pass then.
+                 Not for a single test (-Dtest): the other modules of the reactor do not contain it. -->
+            <id>fail-if-no-tests</id>
+            <activation>
+                <property>
+                    <name>!test</name>
+                </property>
+            </activation>
+            <properties>
+                <failIfNoTests>true</failIfNoTests>
+            </properties>
+        </profile>
+    </profiles>
 </project>

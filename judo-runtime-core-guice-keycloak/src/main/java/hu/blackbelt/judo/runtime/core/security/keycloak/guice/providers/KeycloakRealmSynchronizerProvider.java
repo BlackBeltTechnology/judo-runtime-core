@@ -2,12 +2,12 @@ package hu.blackbelt.judo.runtime.core.security.keycloak.guice.providers;
 
 import com.google.inject.Inject;
 import com.google.inject.Provider;
-import com.google.inject.name.Named;
 import hu.blackbelt.judo.meta.keycloak.runtime.KeycloakModel;
 import hu.blackbelt.judo.runtime.core.guice.JudoModelLoader;
 import hu.blackbelt.judo.runtime.core.security.keycloak.KeycloakAdminClient;
 import hu.blackbelt.judo.runtime.core.security.keycloak.KeycloakRealmSynchronizer;
 import hu.blackbelt.judo.runtime.core.security.keycloak.KeycloakUserManager;
+import hu.blackbelt.judo.runtime.core.security.keycloak.guice.KeycloakConfigurationQualifiers;
 import hu.blackbelt.judo.tatami.core.TransformationTrace;
 import hu.blackbelt.judo.tatami.core.TransformationTraceService;
 
@@ -23,49 +23,51 @@ import java.util.stream.Collectors;
 public class KeycloakRealmSynchronizerProvider implements Provider<KeycloakRealmSynchronizer> {
 
     @Inject(optional = true)
-    @Named("KeycloakRealmSynchronizerSupportLoginByEmail")
+    @KeycloakConfigurationQualifiers.KeycloakRealmSynchronizerSupportLoginByEmail
     @Nullable
     boolean realmLoginByEmail = true;
 
     @Inject(optional = true)
-    @Named("KeycloakRealmSynchronizerClientAccessTypeForHuman")
+    @KeycloakConfigurationQualifiers.KeycloakRealmSynchronizerClientAccessTypeForHuman
     @Nullable
     String clientAccessTypeHuman = "CONFIDENTIAL";
 
     @Inject(optional = true)
-    @Named("KeycloakRealmSynchronizerClientAccessTypeForSystem")
+    @KeycloakConfigurationQualifiers.KeycloakRealmSynchronizerClientAccessTypeForSystem
     @Nullable
     String clientAccessTypeSystem = "BEARER_ONLY";
 
     @Inject(optional = true)
-    @Named("KeycloakRealmSynchronizerCorsAllowOrigin")
+    @KeycloakConfigurationQualifiers.KeycloakRealmSynchronizerCorsAllowOrigin
     @Nullable
     String corsAllowOrigin = "*";
 
     @Inject(optional = true)
-    @Named("KeycloakRealmSynchronizerAsyncServiceCall")
+    @KeycloakConfigurationQualifiers.KeycloakRealmSynchronizerAsyncServiceCall
     @Nullable
     Boolean asyncServiceCall = true;
 
     @Inject(optional = true)
-    @Named("KeycloakRealmSynchronizerRetryMaxAttempts")
+    @KeycloakConfigurationQualifiers.KeycloakRealmSynchronizerRetryMaxAttempts
     @Nullable
     Integer retryMaxAttempts = 1000;
 
     @Inject(optional = true)
-    @Named("KeycloakRealmSynchronizerRetryExponentialBackoff")
+    @KeycloakConfigurationQualifiers.KeycloakRealmSynchronizerRetryExponentialBackoff
     @Nullable
     Boolean retryExponentialBackoff = true;
 
     @Inject(optional = true)
-    @Named("KeycloakRealmSynchronizerRetryWaitDuration")
+    @KeycloakConfigurationQualifiers.KeycloakRealmSynchronizerRetryWaitDuration
     @Nullable
     Long retryWaitDuration = 1000L;
 
+    // raw type: JudoKeycloakModule binds the raw Consumer
+    @SuppressWarnings({ "rawtypes", "unchecked" })
     @Inject(optional = true)
-    @Named("KeycloakIdentityManagerIsReady")
+    @KeycloakConfigurationQualifiers.KeycloakIdentityManagerIsReady
     @Nullable
-    Consumer<KeycloakUserManager> identityManagerIsReady = (userManager) -> { userManager.setIdentityManagerReady(true); };
+    Consumer identityManagerIsReady = (userManager) -> { ((KeycloakUserManager) userManager).setIdentityManagerReady(true); };
 
     @Inject
     KeycloakAdminClient keycloakAdminClient;

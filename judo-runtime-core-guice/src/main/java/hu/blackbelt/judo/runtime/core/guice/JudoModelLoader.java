@@ -268,8 +268,8 @@ public class JudoModelLoader {
         Asm2KeycloakTransformationTrace asm2keycloak = null;
         if (loadKeycloak) {
             keycloakModel = KeycloakModel.loadKeycloakModel(KeycloakModel.LoadArguments.keycloakLoadArgumentsBuilder()
-                    .inputStream(calculateRelativeURI(uri, "/" + modelName + "-liquibase_" + dialect.getName() + ".changelog.xml").toURL().openStream())
-                    .uri(org.eclipse.emf.common.util.URI.createURI(asmModel.getName() + "-liquibase_" + dialect.getName() + ".changelog.xml"))
+                    .inputStream(calculateRelativeURI(uri, "/" + modelName + "-keycloak.model").toURL().openStream())
+                    .uri(org.eclipse.emf.common.util.URI.createURI(asmModel.getName() + "-keycloak.model"))
                     .validateModel(validate)
                     .name(asmModel.getName()));
 

@@ -66,7 +66,11 @@ class JudeKeycloakModuleTest {
     @BeforeEach
     void init() throws Exception {
         Stopwatch timer = Stopwatch.createStarted();
-        int port = new ServerSocket(0).getLocalPort();
+        final int port;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            // closed before Jetty starts on it
+            port = socket.getLocalPort();
+        }
 
         Module judoModule = JudoDefaultModule.builder()
                 .judoModelLoader(JudoModelLoader.empty()).build();

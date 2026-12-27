@@ -48,6 +48,16 @@ The `PostgresqlRdbmsInit` SHALL initialize the PostgreSQL database with a two-ph
 - **WHEN** `PostgresqlRdbmsInit` is constructed
 - **THEN** the builder SHALL throw a `NullPointerException` due to the `@NonNull` constraint
 
+#### Scenario: Database created by the Karaf runtime
+- **GIVEN** a database initialized by the Karaf runtime, or by an earlier version of this module
+- **WHEN** `PostgresqlRdbmsInit.execute(DataSource)` is called
+- **THEN** it SHALL succeed, and the stored checksum of `liquibase/create-min-max.sql` SHALL be the one of the Karaf runtime
+
+#### Scenario: Database dropped and created again
+- **GIVEN** a database whose tables were dropped with Liquibase, but whose functions still exist
+- **WHEN** `PostgresqlRdbmsInit.execute(DataSource)` is called
+- **THEN** the functions SHALL be created again
+
 ### Requirement: PostgreSQL Sequence Operations
 The `PostgresqlRdbmsSequence` SHALL provide database sequence operations using PostgreSQL-native SQL syntax.
 

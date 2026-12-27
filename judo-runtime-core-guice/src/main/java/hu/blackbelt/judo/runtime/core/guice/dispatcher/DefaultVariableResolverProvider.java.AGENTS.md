@@ -6,3 +6,6 @@ registers suppliers/functions: `SYSTEM` suppliers
 (`EnvironmentVariableProvider`), `SEQUENCE` (`SequenceProvider` over injected
 `Sequence`), `REQUEST` (`RequestParametersVariableProvider` over `Context`).
 Function registration order fixed; names must not collide across namespaces.
+
+**JNG-6487** Registers current user: `ACTOR` (`ActorVariableProvider`), `PRINCIPAL` (`PrincipalVariableProvider`), `USER`
+(`AccessTokenVariableProvider`). `PRINCIPAL` looks up `Dispatcher` at first use, because dispatcher needs resolver.
