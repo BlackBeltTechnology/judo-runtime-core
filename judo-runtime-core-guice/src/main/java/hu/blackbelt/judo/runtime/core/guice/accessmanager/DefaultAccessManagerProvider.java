@@ -25,14 +25,18 @@ import com.google.inject.Provider;
 import hu.blackbelt.judo.meta.asm.runtime.AsmModel;
 import hu.blackbelt.judo.runtime.core.accessmanager.DefaultAccessManager;
 import hu.blackbelt.judo.runtime.core.accessmanager.api.AccessManager;
+import hu.blackbelt.judo.runtime.core.accessmanager.api.AuthenticationInterceptorProvider;
 
 public class DefaultAccessManagerProvider implements Provider<AccessManager> {
 
     AsmModel asmModel;
 
+    AuthenticationInterceptorProvider authenticationInterceptorProvider;
+
     @Inject
-    public DefaultAccessManagerProvider(AsmModel asmModel) {
+    public DefaultAccessManagerProvider(AsmModel asmModel, AuthenticationInterceptorProvider authenticationInterceptorProvider) {
         this.asmModel = asmModel;
+        this.authenticationInterceptorProvider = authenticationInterceptorProvider;
     }
 
 
@@ -40,6 +44,7 @@ public class DefaultAccessManagerProvider implements Provider<AccessManager> {
     public AccessManager get() {
         return DefaultAccessManager.builder()
                 .asmModel(asmModel)
+                .authenticationInterceptorProvider(authenticationInterceptorProvider)
                 .build();
     }
 }

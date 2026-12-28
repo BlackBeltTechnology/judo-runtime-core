@@ -401,7 +401,7 @@ public class JudoDefaultModule extends AbstractModule {
         if (configuration.getAuthenticationInterceptorProvider() != null) {
             bind(AuthenticationInterceptorProvider.class).toInstance(configuration.getAuthenticationInterceptorProvider());
         } else {
-            bind(AuthenticationInterceptorProvider.class).toProvider(DefaultAuthenticationInterceptorProviderProvider.class);
+            bind(AuthenticationInterceptorProvider.class).toProvider(DefaultAuthenticationInterceptorProviderProvider.class).in(Singleton.class);
         }
     }
 
