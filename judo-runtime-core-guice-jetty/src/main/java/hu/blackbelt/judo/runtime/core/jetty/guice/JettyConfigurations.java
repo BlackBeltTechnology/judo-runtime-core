@@ -43,4 +43,16 @@ public class JettyConfigurations {
     @BindingAnnotation
     public @interface JettyServerIdleTimeout {}
 
+    @Qualifier
+    @Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.METHOD })
+    @Retention(RetentionPolicy.RUNTIME)
+    @BindingAnnotation
+    public @interface JettyServerStopTimeout {}
+
+    @Qualifier
+    @Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.METHOD })
+    @Retention(RetentionPolicy.RUNTIME)
+    @BindingAnnotation
+    public @interface JettyServerAutoStart {}
+
 }
