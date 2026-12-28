@@ -45,6 +45,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 
 import static hu.blackbelt.judo.meta.psm.namespace.util.builder.NamespaceBuilders.newModelBuilder;
@@ -126,7 +128,7 @@ class InitializerScriptExecutorTest {
             throw new IllegalArgumentException("no first");
         });
         implement("second", () -> {
-            throw new IllegalArgumentException("no second");
+            throw new NoClassDefFoundError("no second");
         });
 
         final IllegalStateException e = assertThrows(IllegalStateException.class, this::execute);
@@ -147,6 +149,22 @@ class InitializerScriptExecutorTest {
 
         assertThat(e.getMessage(), containsString("second"));
         assertThat(done(), contains("first", "third"));
+    }
+
+    @Test
+    void interruptedCallerWaitsForTheRunningInitializerAndTheOthersDoNotStart() {
+        final Thread caller = Thread.currentThread();
+        implement("first", () -> {
+            caller.interrupt();
+            LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(10)); // ends when the executor passes the interruption on
+            Thread.interrupted();
+            insert("first");
+        });
+
+        assertThrows(IllegalStateException.class, this::execute);
+
+        assertThat("the interruption is kept for the caller", Thread.interrupted(), equalTo(true));
+        assertThat(done(), contains("first"));
     }
 
     @Test

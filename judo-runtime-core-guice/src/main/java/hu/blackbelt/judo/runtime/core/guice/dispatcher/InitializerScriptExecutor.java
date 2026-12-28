@@ -20,6 +20,7 @@ package hu.blackbelt.judo.runtime.core.guice.dispatcher;
  * #L%
  */
 
+import com.google.common.util.concurrent.Uninterruptibles;
 import com.google.inject.Inject;
 import hu.blackbelt.judo.dispatcher.api.Context;
 import hu.blackbelt.judo.dispatcher.api.Dispatcher;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
@@ -66,14 +68,18 @@ public class InitializerScriptExecutor {
      */
     public void execute() {
         // Own thread: the dispatcher leaves values in the context, and threads that are started later would share them.
-        final FutureTask<Void> task = new FutureTask<>(this::executeAll, null);
+        final AtomicBoolean cancelled = new AtomicBoolean();
+        final FutureTask<Void> task = new FutureTask<>(() -> executeAll(cancelled), null);
         final Thread thread = new Thread(null, task, "judo-initializer", 0, false);
         thread.setContextClassLoader(Thread.currentThread().getContextClassLoader());
         thread.start();
         try {
             task.get();
         } catch (InterruptedException e) {
+            // the running initializer ends before the caller continues, the others do not start
+            cancelled.set(true);
             thread.interrupt();
+            Uninterruptibles.joinUninterruptibly(thread);
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while the initializer scripts were running", e);
         } catch (ExecutionException e) {
@@ -84,14 +90,17 @@ public class InitializerScriptExecutor {
         }
     }
 
-    private void executeAll() {
+    private void executeAll(final AtomicBoolean cancelled) {
         final List<String> failed = new ArrayList<>();
-        final List<Exception> causes = new ArrayList<>();
+        final List<Throwable> causes = new ArrayList<>();
         for (String name : initializers()) {
+            if (cancelled.get()) {
+                return;
+            }
             try {
                 dispatcher.callOperation(name, new TreeMap<>());
                 log.info("Initializer script {} completed successfully", name);
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 failed.add(name);
                 causes.add(e);
                 log.error("Initializer script {} failed", name, e);
