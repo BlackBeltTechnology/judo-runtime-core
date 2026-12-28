@@ -291,3 +291,44 @@ The DAO SHALL support querying the valid range of values for a reference, option
 - **GIVEN** an `EReference`, a contextual `Payload`, and a `QueryCustomizer`
 - **WHEN** `AbstractRdbmsDAO.getRangeOf(EReference, Payload, QueryCustomizer, boolean, boolean)` is called
 - **THEN** the system SHALL return the collection of valid target `Payload` instances, optionally marking items that are already selected
+
+### Requirement: Expressions read timestamps in the platform time zone
+Timestamps are stored in UTC. Expressions SHALL convert them to the platform time zone of `RdbmsBuilder` before reading their parts.
+The default zone of the JVM is used when no zone is configured.
+
+- `!date()`, `!time()`, `!year()` … `!second()` and `!asString()` use local time.
+- `Timestamp!of(...)` takes local time and returns UTC. A repeated local time means the second one, a skipped one is moved forward by the length of the gap.
+- `!plusYears()`, `!plusMonths()` and `!plusDays()` follow the calendar of the zone.
+- `!plusHours()` and smaller units, adding a duration, differences and milliseconds are elapsed time, they do not depend on the zone.
+- The SQL of a zone that is always the same as UTC does not change.
+
+#### Scenario: Date of a timestamp in summer
+- **GIVEN** the platform time zone is Europe/Budapest and the stored timestamp is 2026-07-15T22:30:00
+- **WHEN** `self.at!date()` is evaluated
+- **THEN** the result is 2026-07-16
+
+#### Scenario: Adding a month
+- **GIVEN** the platform time zone is Europe/Budapest and the stored timestamp is 2026-02-28T23:00:00, which is 1 March 00:00 local time
+- **WHEN** `self.at!plusMonths(1)` is evaluated
+- **THEN** the result is 2026-03-31T22:00:00, which is 1 April 00:00 local time
+
+#### Scenario: Current date
+- **WHEN** `Timestamp!now()!date() == Date!now()` is evaluated in a request
+- **THEN** the result is always true
+
+### Requirement: The database is prepared for the platform time zone
+`RdbmsDAOImpl` SHALL call `Dialect.prepareTimeZone(DataSource, ZoneId)` once, when it is created.
+
+#### Scenario: HSQLDB
+- **GIVEN** a zone that is not always the same as UTC
+- **WHEN** the DAO is created
+- **THEN** the missing conversion functions of the zone are created from the rules of Java
+
+#### Scenario: Zone is unknown for PostgreSQL
+- **WHEN** the DAO is created with a zone that the database does not know
+- **THEN** it fails with the name of the zone
+
+#### Scenario: Zone has different rules in PostgreSQL
+- **GIVEN** `CET`, which has no daylight saving time in PostgreSQL
+- **WHEN** the DAO is created with this zone
+- **THEN** it fails and asks for the name of a region

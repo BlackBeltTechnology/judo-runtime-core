@@ -49,13 +49,13 @@ During payload transformation, `JxlExportUtil` SHALL convert `Double` and `Float
 - **WHEN** the payload list is transformed
 - **THEN** the exported map entry for `price` is a `BigDecimal` with value `19.99`
 
-### Requirement: LocalDateTime conversion to local timezone ZonedDateTime
-During payload transformation, `JxlExportUtil` SHALL convert `LocalDateTime` values (assumed UTC) to `ZonedDateTime` in the system default timezone for locale-appropriate display in Excel.
+### Requirement: LocalDateTime conversion to platform time zone ZonedDateTime
+During payload transformation, `JxlExportUtil` SHALL convert `LocalDateTime` values (assumed UTC) to `ZonedDateTime` in the given time zone (the system default without one) for locale-appropriate display in Excel.
 
 #### Scenario: Exporting a payload with a timestamp attribute
 - **GIVEN** a `Payload` containing attribute `createdAt` with a `LocalDateTime` of `2024-03-15T10:00:00` and the ASM type is `LocalDateTime.class`
 - **WHEN** the payload list is transformed
-- **THEN** the exported value is a `ZonedDateTime` in the system default timezone equivalent to the UTC input
+- **THEN** the exported value is a `ZonedDateTime` in the given time zone (the system default without one) equivalent to the UTC input
 
 ### Requirement: Binary/file attribute conversion to filename
 During payload transformation, `JxlExportUtil` SHALL convert binary (`FileType`) attribute values to their filename string representation.

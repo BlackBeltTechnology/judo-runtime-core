@@ -38,6 +38,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.eclipse.emf.ecore.*;
 
 import java.io.Serializable;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -82,6 +83,10 @@ public class RdbmsBuilder {
     @Getter
     private final Dialect dialect;
 
+    /** Time zone in which expressions read the parts of a timestamp. */
+    @Getter
+    private final ZoneId zoneId;
+
 
     private final AncestorJoinsProcessor ancestorJoinsProcessor;
     private final CastJoinProcessor castJoinProcessor;
@@ -105,7 +110,8 @@ public class RdbmsBuilder {
             @NonNull RdbmsModel rdbmsModel,
             @NonNull AsmModel asmModel,
             @NonNull MapperFactory mapperFactory,
-            @NonNull Dialect dialect) {
+            @NonNull Dialect dialect,
+            ZoneId zoneId) {
         this.rdbmsResolver = rdbmsResolver;
         this.parameterMapper = parameterMapper;
         this.identifierProvider = identifierProvider;
@@ -115,6 +121,7 @@ public class RdbmsBuilder {
         this.variableResolver = variableResolver;
         this.rdbmsModel = rdbmsModel;
         this.dialect = dialect;
+        this.zoneId = zoneId != null ? zoneId : ZoneId.systemDefault();
         this.mappers = mapperFactory.getMappers(this);
         this.asmModel = asmModel;
         this.rules = rdbmsModel.getResource().getContents().stream()

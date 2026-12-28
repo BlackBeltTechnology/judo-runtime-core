@@ -50,3 +50,5 @@ decimal entry in a subclass silently changes the integer one too unless it is re
   decimal type must override the affected entries.
 
 **Moved types.** `Constants` (`MEASURE_CONVERTING_PRECISION`, `MEASURE_CONVERTING_SCALE`) is imported from `hu.blackbelt.judo.tatami.asm2query`. See change: persisted-query-model
+
+`toLocal(pattern)` / `toUtc(pattern)` wrap timestamp patterns, unchanged SQL for UTC. Dialect overrides `utcToLocal` / `localToUtc`. Local: date/time parts, `asString`, `TO_TIMESTAMP`, plus years/months/days. UTC (elapsed): plus hours and smaller, `ADD_TIMESTAMP`, differences, milliseconds. See change: JNG-6485.

@@ -39,6 +39,7 @@ import hu.blackbelt.judo.runtime.core.MetricsCollector;
 import hu.blackbelt.judo.runtime.core.accessmanager.api.AccessManager;
 import hu.blackbelt.judo.runtime.core.accessmanager.api.AuthenticationInterceptorProvider;
 import hu.blackbelt.judo.runtime.core.dispatcher.UnsupportedExportImpl;
+import hu.blackbelt.judo.runtime.core.PlatformTimeZone;
 import hu.blackbelt.judo.runtime.core.guice.accessmanager.DefaultAccessManagerProvider;
 import hu.blackbelt.judo.runtime.core.guice.accessmanager.DefaultAuthenticationInterceptorProviderProvider;
 import hu.blackbelt.judo.runtime.core.guice.core.CoercererProvider;
@@ -69,6 +70,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -85,6 +87,7 @@ public class JudoDefaultModule extends AbstractModule {
         Boolean bindModelHolder = JudoDefaultModuleConfiguration.DEFAULT.getBindModelHolder();
         Map<EReference, CustomJoinDefinition> queryFactoryCustomJoinDefinitions = JudoDefaultModuleConfiguration.DEFAULT.getQueryFactoryCustomJoinDefinitions();
         String queryModelMode = JudoDefaultModuleConfiguration.DEFAULT.getQueryModelMode();
+        String platformZoneId = JudoDefaultModuleConfiguration.DEFAULT.getPlatformZoneId();
         Boolean rdbmsDaoOptimisticLockEnabled = JudoDefaultModuleConfiguration.DEFAULT.getRdbmsDaoOptimisticLockEnabled();
         Integer rdbmsDaoChunkSize = JudoDefaultModuleConfiguration.DEFAULT.getRdbmsDaoChunkSize();
         Integer rdbmsDaoMaximumRecursionCount = JudoDefaultModuleConfiguration.DEFAULT.getRdbmsDaoMaximumRecursionCount();
@@ -139,6 +142,7 @@ public class JudoDefaultModule extends AbstractModule {
                             Boolean bindModelHolder,
                             Map<EReference, CustomJoinDefinition> queryFactoryCustomJoinDefinitions,
                             String queryModelMode,
+                            String platformZoneId,
                             Boolean rdbmsDaoOptimisticLockEnabled,
                             Integer rdbmsDaoChunkSize,
                             Integer rdbmsDaoMaximumRecursionCount,
@@ -193,6 +197,7 @@ public class JudoDefaultModule extends AbstractModule {
                     .bindModelHolder(bindModelHolder)
                     .queryFactoryCustomJoinDefinitions(queryFactoryCustomJoinDefinitions)
                     .queryModelMode(queryModelMode)
+                    .platformZoneId(platformZoneId)
                     .rdbmsDaoOptimisticLockEnabled(rdbmsDaoOptimisticLockEnabled)
                     .rdbmsDaoChunkSize(rdbmsDaoChunkSize)
                     .rdbmsDaoMaximumRecursionCount(rdbmsDaoMaximumRecursionCount)
@@ -271,6 +276,8 @@ public class JudoDefaultModule extends AbstractModule {
     protected void configureOptions() {
         bind(String.class).annotatedWith(JudoConfigurationQualifiers.QueryModelMode.class).toInstance(configuration.getQueryModelMode() != null ? configuration.getQueryModelMode() : "auto");
         bind(Map.class).annotatedWith(JudoConfigurationQualifiers.QueryFactoryCustomJoinDefinitions.class).toInstance(configuration.getQueryFactoryCustomJoinDefinitions());
+        PlatformTimeZone.logResolved(configuration.getPlatformZoneId());
+        bind(ZoneId.class).annotatedWith(JudoConfigurationQualifiers.PlatformZoneId.class).toInstance(PlatformTimeZone.resolve(configuration.getPlatformZoneId()));
         bind(Boolean.class).annotatedWith(JudoConfigurationQualifiers.RdbmsDaoOptimisticLockEnabled.class).toInstance(configuration.getRdbmsDaoOptimisticLockEnabled());
         bind(Integer.class).annotatedWith(JudoConfigurationQualifiers.RdbmsDaoChunkSize.class).toInstance(configuration.getRdbmsDaoChunkSize());
         bind(Integer.class).annotatedWith(JudoConfigurationQualifiers.RdbmsDaoMaximumRecursionCount.class).toInstance(configuration.getRdbmsDaoMaximumRecursionCount());
