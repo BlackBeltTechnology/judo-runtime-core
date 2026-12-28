@@ -327,3 +327,8 @@ The default zone of the JVM is used when no zone is configured.
 #### Scenario: Zone is unknown for PostgreSQL
 - **WHEN** the DAO is created with a zone that the database does not know
 - **THEN** it fails with the name of the zone
+
+#### Scenario: Zone has different rules in PostgreSQL
+- **GIVEN** `CET`, which has no daylight saving time in PostgreSQL
+- **WHEN** the DAO is created with this zone
+- **THEN** it fails and asks for the name of a region
