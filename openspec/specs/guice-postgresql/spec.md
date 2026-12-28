@@ -5,8 +5,8 @@ Provides a Google Guice module (`JudoPostgresqlModule`) that configures PostgreS
 
 ## Architecture
 - **JudoPostgresqlModule** (`hu.blackbelt.judo.runtime.core.guice.dao.rdbms.postgresql.JudoPostgresqlModule`): `AbstractModule` providing PostgreSQL-specific Guice bindings with builder pattern and `JudoPostgresqlModuleConfiguration`.
-- **JudoPostgresqlModuleConfiguration** (`hu.blackbelt.judo.runtime.core.guice.dao.rdbms.postgresql.JudoPostgresqlModuleConfiguration`): Lombok `@Builder` configuration with defaults (host "localhost", port 5432, user "judo", password "judo", database "judo", pool size 10).
-- **PostgresqlConfiguration** (`hu.blackbelt.judo.runtime.core.guice.dao.rdbms.postgresql.PostgresqlConfiguration`): Binding annotations for PostgreSQL connection parameters (`@PostgresqlHost`, `@PostgresqlPort`, `@PostgresqlUser`, `@PostgresqlPassword`, `@PostgresqlDatabaseName`).
+- **JudoPostgresqlModuleConfiguration** (`hu.blackbelt.judo.runtime.core.guice.dao.rdbms.postgresql.JudoPostgresqlModuleConfiguration`): Lombok `@Builder` configuration with defaults (host "localhost", port 5432, user "judo", password "judo", database "judo", pool size 10, no further pool settings).
+- **PostgresqlConfiguration** (`hu.blackbelt.judo.runtime.core.guice.dao.rdbms.postgresql.PostgresqlConfiguration`): Binding annotations for PostgreSQL connection parameters (`@PostgresqlHost`, `@PostgresqlPort`, `@PostgresqlUser`, `@PostgresqlPassword`, `@PostgresqlDatabaseName`, `@PostgresqlPoolSize`, `@PostgresqlPoolSettings`).
 - **PostgresqlDataSourceProvider**: Provides a HikariCP `DataSource` for PostgreSQL connections.
 - **PostgresqlMapperFactoryProvider**: Provides `MapperFactory` with PostgreSQL-specific query mappers.
 - **PostgresqlRdbmsInitProvider**: Provides `RdbmsInit` for PostgreSQL schema initialization via Liquibase.
@@ -43,6 +43,24 @@ The module SHALL provide a PostgreSQL `DataSource` via `PostgresqlDataSourceProv
 - **GIVEN** `JudoPostgresqlModuleConfiguration` with a non-null `dataSource`
 - **WHEN** `configureDataSource()` is invoked
 - **THEN** `DataSource` SHALL be bound to the provided instance directly
+
+### Requirement: Connection Pool Settings
+The `DataSource` of `PostgresqlDataSourceProvider` SHALL be a HikariCP pool configured by `poolSize` and `poolSettings`. Creating it SHALL NOT connect to the database.
+
+#### Scenario: Pool size
+- **GIVEN** a `JudoPostgresqlModule` built with `poolSize(25)`
+- **WHEN** the `DataSource` is created
+- **THEN** its maximum pool size SHALL be 25
+
+#### Scenario: HikariCP settings by name
+- **GIVEN** `poolSettings` with HikariCP property names, for example `connectionTimeout`
+- **WHEN** the `DataSource` is created
+- **THEN** the pool SHALL use these values, and `maximumPoolSize` in `poolSettings` SHALL override `poolSize`
+
+#### Scenario: Unknown setting
+- **GIVEN** `poolSettings` with a name that HikariCP does not know
+- **WHEN** the `DataSource` is created
+- **THEN** the creation SHALL fail and the error SHALL contain the name
 
 ### Requirement: RDBMS Initialization
 The module SHALL bind `RdbmsInit` for PostgreSQL schema setup via Liquibase.

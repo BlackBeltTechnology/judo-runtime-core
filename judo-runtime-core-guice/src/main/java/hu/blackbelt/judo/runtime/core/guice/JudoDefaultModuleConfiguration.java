@@ -65,8 +65,6 @@ public class JudoDefaultModuleConfiguration {
     @Builder.Default
     Boolean rdbmsDaoOptimisticLockEnabled = true;
     @Builder.Default
-    Boolean rdbmsDaoMarkSelectedRangeItems = false;
-    @Builder.Default
     Integer rdbmsDaoChunkSize = 1000;
     @Builder.Default
     Integer rdbmsDaoMaximumRecursionCount = 3;

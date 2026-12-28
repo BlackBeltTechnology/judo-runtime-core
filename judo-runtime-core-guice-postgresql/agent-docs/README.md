@@ -46,9 +46,24 @@ Injector injector = Guice.createInjector(
 | `databaseName` | String | `"judo"` | Database name |
 | `user` | String | `"judo"` | Database username |
 | `password` | String | `"judo"` | Database password |
-| `poolSize` | Integer | `10` | HikariCP connection pool size |
+| `poolSize` | Integer | `10` | Maximum number of connections in the HikariCP pool |
+| `poolSettings` | Map<String, String> | empty | More HikariCP settings, see below |
 | `dataSource` | DataSource | auto | Custom DataSource (optional) |
 | `platformTransactionManager` | PlatformTransactionManager | auto | Custom transaction manager |
+
+### Connection Pool Settings
+
+`poolSettings` takes every property of [HikariCP](https://github.com/brettwooldridge/HikariCP#gear-configuration-knobs-baby) by its name.
+The names are the same as in the Karaf configuration after `pax-jdbc.hikari.`. An unknown name is an error when the pool is created.
+
+```java
+JudoPostgresqlModule.builder()
+    .poolSize(20)
+    .poolSettings(Map.of(
+        "connectionTimeout", "10000",
+        "leakDetectionThreshold", "60000"))
+    .build();
+```
 
 ### Provided Bindings
 
