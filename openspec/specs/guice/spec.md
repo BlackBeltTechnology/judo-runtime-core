@@ -39,7 +39,7 @@ Provides the primary Google Guice dependency injection module (`JudoDefaultModul
 | `ValidatorProviderProvider` | `ValidatorProvider` | Singleton |
 | `ThreadContextProvider` | `Context` | Singleton |
 | `DefaultAccessManagerProvider` | `AccessManager` | Eager Singleton |
-| `DefaultAuthenticationInterceptorProviderProvider` | `AuthenticationInterceptorProvider` | Default |
+| `DefaultAuthenticationInterceptorProviderProvider` | `AuthenticationInterceptorProvider` | Singleton |
 | `NoPasswordPolicyProvider` | `PasswordPolicy` | - |
 | `PathInfoRealmExtractorProvider` | `RealmExtractor` | - |
 
@@ -163,6 +163,14 @@ The default `VariableResolver` SHALL resolve the categories `ACTOR`, `PRINCIPAL`
 #### Scenario: Context
 - **WHEN** an initializer runs
 - **THEN** it SHALL NOT see the `Context` of the caller or of another initializer, and SHALL NOT leave values in the `Context` of the caller
+
+### Requirement: Authentication Interceptors
+The access manager and the actor resolver SHALL use the same `AuthenticationInterceptorProvider`. Interceptors that are added after the start SHALL be used.
+
+#### Scenario: Interceptor rejects a call
+- **GIVEN** an `AuthenticationInterceptor` in the provider that throws `AccessDeniedException` in `success()`
+- **WHEN** an actor calls an operation that is exposed to it
+- **THEN** the call SHALL be rejected
 
 ### Requirement: Component Scanning
 `ComponentScanModule` SHALL use the Reflections library to scan a given package for classes annotated with specified annotations and bind them in Guice.
