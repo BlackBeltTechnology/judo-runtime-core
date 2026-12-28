@@ -45,6 +45,8 @@ Injector injector = Guice.createInjector(
 | `maxThreads` | Integer | `100` | Maximum thread pool size |
 | `minThreads` | Integer | `10` | Minimum thread pool size |
 | `idleTimeout` | Integer | `120` | Thread idle timeout in seconds |
+| `stopTimeout` | Integer | `10` | Seconds running requests may take when the server is stopped |
+| `autoStart` | Boolean | `true` | `false`: the port is closed until `JettyContainer.start()` is called |
 
 ### Provided Bindings
 
@@ -62,9 +64,11 @@ The `JettyContainer` class wraps the Jetty server and provides lifecycle managem
 @Inject
 private JettyContainer jettyContainer;
 
-// The server starts automatically as an eager singleton
-// Access the underlying server if needed
-Server server = jettyContainer.getServer();
+// The server starts together with the injector. With autoStart(false) open the port when the application is ready:
+jettyContainer.start();
+
+// Waits for the running requests, at most stopTimeout seconds
+jettyContainer.stop();
 ```
 
 ## Maven Dependency
