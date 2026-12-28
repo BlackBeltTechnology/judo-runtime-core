@@ -152,7 +152,8 @@ public class JudoRuntimeFixture {
         }
         init.execute(datasource);
 
-        judoDefaultModuleBuilder = JudoDefaultModule.builder().judoModelLoader(modelHolder);
+        // the schema was created just before
+        judoDefaultModuleBuilder = JudoDefaultModule.builder().judoModelLoader(modelHolder).rdbmsIgnoreVersionCheck(true);
     }
 
     public void prepare(String modelName, DataSource datasource, String dialectName) throws Exception {

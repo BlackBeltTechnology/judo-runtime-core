@@ -140,4 +140,10 @@ public class JudoConfigurationQualifiers {
     @Retention(RetentionPolicy.RUNTIME)
     @BindingAnnotation
     public @interface RdbmsSequenceCreateIfNotExists {}
+
+    @Qualifier
+    @Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.METHOD })
+    @Retention(RetentionPolicy.RUNTIME)
+    @BindingAnnotation
+    public @interface RdbmsIgnoreVersionCheck {}
 }

@@ -89,6 +89,29 @@ Each service binding in `JudoDefaultModule` SHALL support instance override: if 
 - **WHEN** `configureDAO()` is invoked
 - **THEN** `DAO` SHALL be bound via `RdbmsDAOProvider` in Singleton scope
 
+### Requirement: Schema Version Check
+The module SHALL create the schema of a database only if no model version is stored for the application in `JUDO_MODEL_VERSIONS`, and SHALL then store the version with the RDBMS and Liquibase models. On a later start it SHALL compare the stored RDBMS model with the model of the application. The table and the comparison are the same as on Karaf and in `judo-rdbms-schema-cli`.
+
+#### Scenario: Empty database
+- **GIVEN** a database without a stored model version
+- **WHEN** the application starts
+- **THEN** the changelog of the model SHALL be executed and the version of the RDBMS model SHALL be stored
+
+#### Scenario: Same database model
+- **GIVEN** a stored model without a difference to the model of the application, also after a migration
+- **WHEN** the application starts
+- **THEN** it SHALL start, and the changelog of the model SHALL NOT be executed
+
+#### Scenario: Other database model
+- **GIVEN** a stored model that differs from the model of the application
+- **WHEN** the application starts
+- **THEN** the start SHALL fail at once with a report of the differences, and the tables of the application SHALL NOT be changed
+
+#### Scenario: Check switched off
+- **GIVEN** `rdbmsIgnoreVersionCheck` set to true
+- **WHEN** the application starts
+- **THEN** the changelog of the model SHALL be executed on every start, without a comparison and without storing a version
+
 ### Requirement: Model Loading from Multiple Sources
 `JudoModelLoader` SHALL support loading JUDO models from classpath, filesystem directory, and URL, selecting the correct dialect-specific RDBMS model file.
 
