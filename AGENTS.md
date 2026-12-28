@@ -70,6 +70,7 @@ all 31 modules; `-DskipModules=true` builds the parent alone.
 | `judo-runtime-core-security-keycloak` | Bundle. Realises the security abstractions against a Keycloak realm driven by the keycloak metamodel, with resilience4j-guarded admin calls. |
 | `judo-runtime-core-security-keycloak-cxf` | Bundle. Binds the Keycloak adapter into the CXF request pipeline so a JAX-RS call arrives already authenticated. |
 | `judo-runtime-core-jaxrs-cxf-server` | Bundle. CXF JAX-RS server bootstrap — publishes the model-derived endpoints on a CXF frontend with HTTP transport. |
+| `judo-runtime-core-component-bridge` | Jar. Runs the Declarative Services components of an application without OSGi, from the descriptors that Karaf uses. Depends on the OSGi API jars only, not on other modules. |
 | `judo-runtime-core-jackson` | Bundle. JSON codec for runtime payloads: serializers/deserializers for JUDO types plus the JSR-310/JSR-353/JDK8 datatype registrations. |
 | `judo-runtime-core-jaxrs` | Bundle. Container-neutral JAX-RS providers mapping runtime faults and payloads onto HTTP semantics. |
 | `judo-runtime-core-jaxrs-cxf` | Bundle. CXF-specific interceptors layered on those providers. |

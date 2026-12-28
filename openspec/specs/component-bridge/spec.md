@@ -1,0 +1,58 @@
+# Component Bridge Specification
+
+## Purpose
+Runs the Declarative Services components of an application without OSGi, from the descriptors in its jars, so that the same jar runs on Karaf and in a standalone application.
+
+## Architecture
+- **ServiceRegistry** (`hu.blackbelt.judo.runtime.core.component.bridge.ServiceRegistry`): services of the platform and of the components, by interface and properties. Listeners get every service.
+- **ComponentBridge** (`hu.blackbelt.judo.runtime.core.component.bridge.ComponentBridge`): reads the descriptors, starts and stops the components.
+
+## Requirements
+
+### Requirement: Descriptors
+The bridge SHALL read the descriptors that the `Service-Component` header of the selected jars names. It SHALL reject every feature that it does not support or know, and SHALL report all affected components in one error before a component starts.
+
+#### Scenario: Unsupported feature
+- **GIVEN** two components, one with `configuration-policy="require"` and one with `cardinality="0..n"`
+- **WHEN** the jar is scanned
+- **THEN** an exception SHALL name both descriptors and features, and no component SHALL start
+
+### Requirement: Order of the start
+A component SHALL start after the components that can provide a service for one of its references. Components SHALL stop in the reverse order.
+
+#### Scenario: Better service of another component
+- **GIVEN** a service of the platform, and a component that publishes the same interface with a higher `service.ranking`
+- **WHEN** a component with a reference to the interface starts
+- **THEN** it SHALL get the service with the higher ranking
+
+#### Scenario: Cycle with a dynamic reference
+- **GIVEN** two components that refer to each other, one of them with an optional dynamic reference
+- **WHEN** the bridge starts
+- **THEN** the component with the dynamic reference SHALL start first and SHALL get the service of the other one afterwards
+
+#### Scenario: Cycle with static references
+- **GIVEN** two components that refer to each other, one of them with an optional static greedy reference
+- **WHEN** the bridge starts
+- **THEN** the start SHALL fail and name the component and the reference
+
+### Requirement: Failure of the start
+If a component fails or a mandatory reference cannot be resolved, the start SHALL fail and the components that already run SHALL be stopped.
+
+#### Scenario: Missing service
+- **GIVEN** a component without its mandatory service, and a second one that needs the first one
+- **WHEN** the bridge starts
+- **THEN** the message SHALL name the first component with interface and filter, and SHALL NOT list the second one as a cause
+
+### Requirement: Services of components
+Services that a component publishes by its descriptor or registers in its activation SHALL be available to the other components and to the listeners, with their properties, until the component stops.
+
+#### Scenario: Function of an operation
+- **WHEN** a component registers a `java.util.function.Function` with an `operation.name` in its activation
+- **THEN** the listeners SHALL get the service with this property, and its removal when the component stops
+
+### Requirement: OSGi API
+Calls of OSGi methods that the bridge does not support SHALL fail with the name of the method and of the component.
+
+#### Scenario: Lookup in the bundle context
+- **WHEN** a component calls `BundleContext.getServiceReference`
+- **THEN** the call SHALL throw `UnsupportedOperationException` that names the method and the component
