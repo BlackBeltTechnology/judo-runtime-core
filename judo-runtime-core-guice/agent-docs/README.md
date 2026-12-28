@@ -69,6 +69,7 @@ Dispatcher dispatcher = injector.getInstance(Dispatcher.class);
 |--------|---------|-------------|
 | `rdbmsDaoOptimisticLockEnabled` | true | Enable optimistic locking |
 | `rdbmsDaoChunkSize` | 1000 | Batch processing chunk size |
+| `rdbmsIgnoreVersionCheck` | false | `false`: the start fails if the schema of an existing database does not fit the model. `true`: the changelog of the model runs on every start, without a check |
 | `dispatcherMetricsReturned` | true | Include metrics in responses |
 | `dispatcherEnableDefaultValidation` | true | Enable payload validation |
 | `dispatcherTrimString` | false | Trim string values |

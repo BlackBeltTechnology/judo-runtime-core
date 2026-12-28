@@ -10,3 +10,5 @@
 `@QueryModelMode` qualifier. See change: persisted-query-model
 
 `@PlatformZoneId` qualifies the `ZoneId` binding. See change: JNG-6485.
+
+`@RdbmsIgnoreVersionCheck` qualifies the schema version check option. See JNG-6502.

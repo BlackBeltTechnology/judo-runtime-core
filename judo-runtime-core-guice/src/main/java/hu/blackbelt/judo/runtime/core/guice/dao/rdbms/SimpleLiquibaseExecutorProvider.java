@@ -20,12 +20,27 @@ package hu.blackbelt.judo.runtime.core.guice.dao.rdbms;
  * #L%
  */
 
+import com.google.inject.Inject;
 import com.google.inject.Provider;
+import hu.blackbelt.judo.meta.rdbms.runtime.RdbmsModel;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.Dialect;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.liquibase.SimpleLiquibaseExecutor;
+import hu.blackbelt.judo.runtime.core.guice.JudoConfigurationQualifiers;
 
 public class SimpleLiquibaseExecutorProvider implements Provider<SimpleLiquibaseExecutor> {
+
+    @Inject
+    private RdbmsModel rdbmsModel;
+
+    @Inject
+    private Dialect dialect;
+
+    @Inject
+    @JudoConfigurationQualifiers.RdbmsIgnoreVersionCheck
+    private Boolean ignoreVersionCheck;
+
     @Override
     public SimpleLiquibaseExecutor get() {
-        return new SimpleLiquibaseExecutor();
+        return ignoreVersionCheck ? new SimpleLiquibaseExecutor() : new VersionedLiquibaseExecutor(rdbmsModel, dialect);
     }
 }

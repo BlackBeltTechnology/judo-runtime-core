@@ -57,6 +57,7 @@
 
         <!-- Model versions -->
         <judo-meta-rdbms-version>1.0.2.20261228_085127_636b074a_develop</judo-meta-rdbms-version>
+        <judo-rdbms-schema-version>1.0.0.20261228_091738_e8919426_develop</judo-rdbms-schema-version>
         <judo-meta-asm-version>1.1.4.20261228_085107_6aca9535_develop</judo-meta-asm-version>
         <judo-meta-expression-version>1.0.5.20261228_090021_1f42fe84_develop</judo-meta-expression-version>
         <judo-meta-expression-asm-version>1.0.5.20261228_090500_6fcd4cd2_develop</judo-meta-expression-asm-version>
@@ -566,6 +567,28 @@
                 <groupId>org.jooq</groupId>
                 <artifactId>jool-java-8</artifactId>
                 <version>0.9.13</version>
+            </dependency>
+
+            <dependency>
+                <groupId>hu.blackbelt.judo</groupId>
+                <artifactId>judo-rdbms-schema-store</artifactId>
+                <version>${judo-rdbms-schema-version}</version>
+                <exclusions>
+                    <!-- contains another copy of Liquibase -->
+                    <exclusion>
+                        <groupId>hu.blackbelt.osgi.liquibase</groupId>
+                        <artifactId>osgi-liquibase</artifactId>
+                    </exclusion>
+                    <!-- not used by the model store classes -->
+                    <exclusion>
+                        <groupId>org.ops4j.pax.jdbc</groupId>
+                        <artifactId>pax-jdbc-pool-common</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>hu.blackbelt.judo.tatami</groupId>
+                        <artifactId>judo-tatami-rdbms2liquibase</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
 
             <dependency>

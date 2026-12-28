@@ -100,6 +100,12 @@ public class JudoDefaultModuleConfiguration {
     Long rdbmsSequenceIncrement = 1L;
     @Builder.Default
     Boolean rdbmsSequenceCreateIfNotExists = true;
+    /**
+     * {@code false}: the application does not start if the schema of an existing database does not fit its model.
+     * {@code true}: every start runs the whole changelog of the model, whatever the database contains.
+     */
+    @Builder.Default
+    Boolean rdbmsIgnoreVersionCheck = false;
     @Builder.Default
     RdbmsResolver rdbmsResolver = null;
     @Builder.Default
