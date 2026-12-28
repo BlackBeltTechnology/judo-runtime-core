@@ -42,7 +42,15 @@ public class JudoJettyModule extends AbstractModule {
         @Builder.Default String jettyContextPath = "/";
         @Builder.Default Integer maxThreads = 100;
         @Builder.Default Integer minThreads = 10;
-        @Builder.Default Integer idleTimeout = 120;
+        /** Seconds until an unused thread above {@code minThreads} is closed. */
+        @Builder.Default
+        Integer idleTimeout = 120;
+        /** Seconds running requests may take when the server is stopped, 0 closes their connections at once. */
+        @Builder.Default
+        Integer stopTimeout = 10;
+        /** {@code false}: the port is closed until {@link JettyContainer#start()} is called. */
+        @Builder.Default
+        Boolean autoStart = true;
     }
 
     public static class JudoJettyModuleBuilder {
@@ -52,6 +60,8 @@ public class JudoJettyModule extends AbstractModule {
         Integer maxThreads = JudoJettyModuleConfiguration.DEFAULT.getMaxThreads();
         Integer minThreads = JudoJettyModuleConfiguration.DEFAULT.getMinThreads();
         Integer idleTimeout = JudoJettyModuleConfiguration.DEFAULT.getIdleTimeout();
+        Integer stopTimeout = JudoJettyModuleConfiguration.DEFAULT.getStopTimeout();
+        Boolean autoStart = JudoJettyModuleConfiguration.DEFAULT.getAutoStart();
     }
 
     @Inject
@@ -64,7 +74,9 @@ public class JudoJettyModule extends AbstractModule {
                             String jettyContextPath,
                             Integer maxThreads,
                             Integer minThreads,
-                            Integer idleTimeout
+                            Integer idleTimeout,
+                            Integer stopTimeout,
+                            Boolean autoStart
                              ) {
         if (configuration != null) {
             this.configuration = configuration;
@@ -75,6 +87,8 @@ public class JudoJettyModule extends AbstractModule {
                     .maxThreads(maxThreads)
                     .minThreads(minThreads)
                     .idleTimeout(idleTimeout)
+                    .stopTimeout(stopTimeout)
+                    .autoStart(autoStart)
                     .build();
         }
     }
@@ -90,6 +104,8 @@ public class JudoJettyModule extends AbstractModule {
         bind(Integer.class).annotatedWith(JettyConfigurations.JettyServerMaxThreads.class).toInstance(configuration.getMaxThreads());
         bind(Integer.class).annotatedWith(JettyConfigurations.JettyServerMinThreads.class).toInstance(configuration.getMinThreads());
         bind(Integer.class).annotatedWith(JettyConfigurations.JettyServerIdleTimeout.class).toInstance(configuration.getIdleTimeout());
+        bind(Integer.class).annotatedWith(JettyConfigurations.JettyServerStopTimeout.class).toInstance(configuration.getStopTimeout());
+        bind(Boolean.class).annotatedWith(JettyConfigurations.JettyServerAutoStart.class).toInstance(configuration.getAutoStart());
     }
 
     protected void configureServer() {
