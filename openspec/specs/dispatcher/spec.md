@@ -230,6 +230,23 @@ A public member is any structural feature of the type (including inherited ones)
 - **WHEN** `current_timestamp` is resolved on the other thread
 - **THEN** the value follows the system clock
 
+### Requirement: Registry of Operation Functions
+`DispatcherFunctionRegistry` SHALL hold the functions of custom operations and scripts of a model. Changes SHALL be used from the next call.
+
+#### Scenario: Register after the start
+- **GIVEN** a running dispatcher
+- **WHEN** a function is registered for `Model.Service#run` and the operation is called
+- **THEN** the function SHALL run
+
+#### Scenario: Second function
+- **WHEN** a function is registered for an operation that already has one of the same kind
+- **THEN** registration SHALL fail and the first function SHALL stay
+
+#### Scenario: Missing implementation
+- **GIVEN** an operation without behaviour that is not abstract and has no function
+- **WHEN** `getMissingScripts()` or `getMissingSdkOperations()` is called
+- **THEN** the operation SHALL be listed by the same rules as on Karaf
+
 ### Requirement: Interceptor Pre/Post Call Hooks
 The dispatcher SHALL support operation call interceptors that can modify input parameters before execution and transform results after execution.
 
