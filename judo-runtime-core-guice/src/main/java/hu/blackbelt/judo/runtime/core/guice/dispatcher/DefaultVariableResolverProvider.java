@@ -20,6 +20,9 @@ package hu.blackbelt.judo.runtime.core.guice.dispatcher;
  * #L%
  */
 
+import hu.blackbelt.judo.runtime.core.guice.JudoConfigurationQualifiers;
+import javax.annotation.Nullable;
+import java.time.ZoneId;
 import com.google.common.base.Supplier;
 import com.google.common.base.Suppliers;
 import com.google.inject.Inject;
@@ -46,6 +49,12 @@ public class DefaultVariableResolverProvider implements Provider<VariableResolve
     @Inject
     Sequence sequence;
 
+    /** Default zone of the JVM is used when it is not bound. */
+    @Inject(optional = true)
+    @JudoConfigurationQualifiers.PlatformZoneId
+    @Nullable
+    private ZoneId zoneId = ZoneId.systemDefault();
+
     @Inject
     JudoModelLoader models;
 
@@ -58,8 +67,8 @@ public class DefaultVariableResolverProvider implements Provider<VariableResolve
     public VariableResolver get() {
         DefaultVariableResolver variableResolver = new DefaultVariableResolver(dataTypeManager, context);
         variableResolver.registerSupplier("SYSTEM", "current_timestamp", new CurrentTimestampProvider(), false);
-        variableResolver.registerSupplier("SYSTEM", "current_date", new CurrentDateProvider(), false);
-        variableResolver.registerSupplier("SYSTEM", "current_time", new CurrentTimeProvider(), false);
+        variableResolver.registerSupplier("SYSTEM", "current_date", new CurrentDateProvider(zoneId), false);
+        variableResolver.registerSupplier("SYSTEM", "current_time", new CurrentTimeProvider(zoneId), false);
         variableResolver.registerFunction("ENVIRONMENT", new EnvironmentVariableProvider(), true);
         variableResolver.registerFunction("SEQUENCE", new SequenceProvider(sequence), false);
         variableResolver.registerFunction("REQUEST", new RequestParametersVariableProvider(context), false);

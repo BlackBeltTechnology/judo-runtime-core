@@ -37,6 +37,7 @@ import java.time.temporal.ChronoUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -128,6 +129,23 @@ class RequestInstantTest {
     void withoutRequestTheClockIsUsed() {
         LocalDateTime before = LocalDateTime.now(java.time.ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
         assertFalse(timestamp().isBefore(before));
+    }
+
+    @Test
+    void nullOfTheSupplierIsKept() {
+        resolver.registerSupplier("TEST", "nothing", new InstantSupplier<LocalDateTime>() {
+            @Override
+            public LocalDateTime get(final Instant instant) {
+                return null;
+            }
+
+            @Override
+            public LocalDateTime get() {
+                return LocalDateTime.MIN;
+            }
+        }, false);
+        RequestInstant.open(Instant.parse("2026-07-15T22:30:00Z"));
+        assertNull(resolver.resolve(LocalDateTime.class, "TEST", "nothing"));
     }
 
     private LocalDateTime timestamp() {
