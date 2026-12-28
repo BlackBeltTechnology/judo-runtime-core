@@ -19,6 +19,9 @@ Contracts:
   exact key shadows the category function.
 - Resolved values are memoised per request in `Context` under `Dispatcher.VARIABLES_KEY` only when
   the key was registered `cacheable`; a non-cacheable variable is recomputed on every `resolve`.
+- An `InstantSupplier` gets the instant of `RequestInstant` when a request is running on the thread, so current
+  date/time/timestamp are constant and consistent in a request. Never register them `cacheable`:
+  without a dispatcher call nothing clears the `Context`. See change: JNG-6429
 - The returned value is always passed through `dataTypeManager.getCoercer().coerce(value, type)`,
   so providers may return loosely typed values.
 - An unregistered `category`/`key` is not an error: it logs `Undefined variable: {}.{}` and
