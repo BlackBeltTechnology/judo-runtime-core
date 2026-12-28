@@ -39,6 +39,7 @@ import javax.ws.rs.Produces;
 import javax.ws.rs.WebApplicationException;
 import javax.ws.rs.core.Application;
 import javax.ws.rs.core.Response;
+import java.net.ConnectException;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -51,6 +52,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * JNG-6487: the JAX-RS providers of {@link JudoCxfModule} are configured and registered, checked over HTTP.
@@ -101,6 +103,10 @@ class JudoCxfModuleProvidersTest {
     }
 
     private void start(final JudoCxfModule cxfModule) throws Exception {
+        start(cxfModule, true);
+    }
+
+    private void start(final JudoCxfModule cxfModule, final boolean autoStart) throws Exception {
         final int port;
         try (ServerSocket socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
@@ -108,7 +114,7 @@ class JudoCxfModuleProvidersTest {
         injector = Guice.createInjector(
                 JudoDefaultModule.builder().judoModelLoader(JudoModelLoader.empty()).build(),
                 JudoHsqldbModule.builder().build(),
-                JudoJettyModule.builder().jettyServerPort(port).build(),
+                JudoJettyModule.builder().jettyServerPort(port).autoStart(autoStart).build(),
                 cxfModule,
                 new AbstractModule() {
                     @Override
@@ -138,6 +144,16 @@ class JudoCxfModuleProvidersTest {
 
     private static String header(final HttpResponse<String> response, final String name) {
         return response.headers().firstValue(name).orElse(null);
+    }
+
+    @Test
+    void applicationsAnswerWhenThePortIsOpenedLast() throws Exception {
+        start(JudoCxfModule.builder().build(), false);
+        assertThrows(ConnectException.class, () -> call("GET", "value"));
+
+        injector.getInstance(JettyContainer.class).start();
+
+        assertThat(call("GET", "value").statusCode(), equalTo(200));
     }
 
     @Test
