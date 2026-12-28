@@ -43,6 +43,8 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.osgi.framework.Version;
+
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.sql.Connection;
@@ -61,6 +63,7 @@ public class VersionedLiquibaseExecutor extends SimpleLiquibaseExecutor {
     private static final String VERSION_TABLE = "JUDO_MODEL_VERSIONS";
     private static final String RDBMS = "rdbms";
     private static final String LIQUIBASE = "liquibase";
+    private static final String UNKNOWN_VERSION = "0.0.0";
 
     @NonNull
     private final RdbmsModel rdbmsModel;
@@ -76,6 +79,7 @@ public class VersionedLiquibaseExecutor extends SimpleLiquibaseExecutor {
             return;
         }
 
+        final Version versionToStore = versionToStore(version.get());
         createVersionTable(dataSource);
         final ModelStoreRepository versions = new ModelStoreRepository(dataSource, VERSION_TABLE);
         final Optional<ModelVersion> stored = versions.getLatestModelVersion(liquibaseModel.getName());
@@ -86,7 +90,7 @@ public class VersionedLiquibaseExecutor extends SimpleLiquibaseExecutor {
             super.createDatabase(dataSource, liquibaseModel);
             versions.addVersion(ModelVersion.buildVersion()
                     .modelName(liquibaseModel.getName())
-                    .version(VersionFactory.createVersion(version.get()))
+                    .version(versionToStore)
                     .addEntry(ModelVersion.ModelEntry.buildEntry().modelType(RDBMS)
                             .data(RdbmsModelStreamProvider.getStreamsFromRdbmsModel(rdbmsModel)).build())
                     .addEntry(ModelVersion.ModelEntry.buildEntry().modelType(LIQUIBASE)
@@ -103,6 +107,16 @@ public class VersionedLiquibaseExecutor extends SimpleLiquibaseExecutor {
                 .map(model -> ((hu.blackbelt.judo.meta.rdbms.RdbmsModel) model).getVersion())
                 .map(version -> version != null ? version : rdbmsModel.getVersion())
                 .findFirst();
+    }
+
+    /** A model that was built without a version still has the placeholder, for example every JSL model. The check compares the content only. */
+    private static Version versionToStore(final String version) {
+        try {
+            return VersionFactory.createVersion(version);
+        } catch (IllegalArgumentException e) {
+            log.warn("The model has no usable version ({}), {} is stored", version, UNKNOWN_VERSION);
+            return VersionFactory.createVersion(UNKNOWN_VERSION);
+        }
     }
 
     private void createVersionTable(final DataSource dataSource) {
