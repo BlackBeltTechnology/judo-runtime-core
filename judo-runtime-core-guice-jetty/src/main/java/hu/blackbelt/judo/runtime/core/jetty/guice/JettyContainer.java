@@ -1,7 +1,5 @@
 package hu.blackbelt.judo.runtime.core.jetty.guice;
 
-import com.google.inject.Inject;
-import com.google.inject.Injector;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -12,46 +10,39 @@ import org.eclipse.jetty.server.session.SessionHandler;
 import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
+/**
+ * The embedded web server. Creating it does not open the port: servlets can be added first, {@link #start()} opens it.
+ */
 @Slf4j
 public class JettyContainer {
-    private Server webServer;
+    private final Server webServer;
 
     @Getter
-    private ServletContextHandler servletContextHandler;
+    private final ServletContextHandler servletContextHandler;
 
     @Getter
-    @Inject(optional = true)
-    @JettyConfigurations.JettyServerPort
-    @Nullable
-    private Integer port;
+    private final Integer port;
 
     @Getter
-    @Inject(optional = true)
-    @JettyConfigurations.JettyServerContextPath
-    @Nullable
-    private String contextPath;
+    private final String contextPath;
 
     @Getter
-    @Inject(optional = true)
-    @JettyConfigurations.JettyServerMaxThreads
-    @Nullable
-    Integer maxThreads = 100;
+    private final Integer maxThreads;
 
     @Getter
-    @Inject(optional = true)
-    @JettyConfigurations.JettyServerMinThreads
-    @Nullable
-    Integer minThreads = 10;
+    private final Integer minThreads;
 
+    /** Seconds until an unused thread above {@link #minThreads} is closed. */
     @Getter
-    @Inject(optional = true)
-    @JettyConfigurations.JettyServerIdleTimeout
-    @Nullable
-    Integer idleTimeout = 120;
+    private final Integer idleTimeout;
+
+    /** Seconds running requests may take after {@link #stop()}. */
+    @Getter
+    private final Integer stopTimeout;
 
     public static class JettyContainerBuilder {
         Integer port = 8181;
@@ -59,6 +50,7 @@ public class JettyContainer {
         Integer maxThreads = 100;
         Integer minThreads = 10;
         Integer idleTimeout = 120;
+        Integer stopTimeout = 10;
     }
 
     @Builder
@@ -66,45 +58,50 @@ public class JettyContainer {
                             String contextPath,
                             Integer maxThreads,
                             Integer minThreads,
-                            Integer idleTimeout) {
-        this.port = port;
+                            Integer idleTimeout,
+                            Integer stopTimeout) {
+        this.port = port > 0 ? port : 8080;
         this.contextPath = contextPath;
         this.maxThreads = maxThreads;
         this.minThreads = minThreads;
         this.idleTimeout = idleTimeout;
-        start();
+        this.stopTimeout = stopTimeout;
+
+        webServer = new Server(new QueuedThreadPool(maxThreads, minThreads, Math.toIntExact(TimeUnit.SECONDS.toMillis(idleTimeout))));
+        webServer.setStopTimeout(TimeUnit.SECONDS.toMillis(stopTimeout));
+        webServer.setConnectors(assembleConnectors(this.port, webServer));
+        servletContextHandler = new ServletContextHandler(ServletContextHandler.SESSIONS);
+        servletContextHandler.setContextPath(contextPath);
+        servletContextHandler.setSessionHandler(new SessionHandler());
+        webServer.setHandler(servletContextHandler);
     }
 
+    /**
+     * Opens the port. Does nothing if the server is already running.
+     */
     public void start() {
         try {
-            if (port <= 0) {
-                port = 8080;
-            }
-
-            QueuedThreadPool threadPool = new QueuedThreadPool(maxThreads, minThreads, idleTimeout);
-            webServer = new Server(threadPool);
-            webServer.setConnectors(assembleConnectors(port, webServer));
-            servletContextHandler= new ServletContextHandler(ServletContextHandler.SESSIONS);
-            servletContextHandler.setContextPath(contextPath);
-            servletContextHandler.setSessionHandler(new SessionHandler());
-            webServer.setHandler(servletContextHandler);
             webServer.start();
             log.info(String.format("HTTP Server now running on http://localhost:%s", port));
-
         } catch (Exception e) {
             stop();
             throw new IllegalStateException("Unable to start the web server on port " + port, e);
         }
     }
 
+    public boolean isRunning() {
+        return webServer.isRunning();
+    }
+
+    /**
+     * Accepts no more requests and waits {@link #stopTimeout} seconds for the running ones, then interrupts them.
+     */
     public void stop() {
-        if (webServer != null) {
-            try {
-                // also after a failed start: the threads of the pool are not daemons
-                webServer.stop();
-            } catch (Exception e) {
-                log.error("Unable to stop the running server.", e);
-            }
+        try {
+            // also after a failed start: the threads of the pool are not daemons
+            webServer.stop();
+        } catch (Exception e) {
+            log.error("Unable to stop the running server.", e);
         }
     }
 
