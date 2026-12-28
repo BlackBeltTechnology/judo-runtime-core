@@ -41,4 +41,16 @@ public class PostgresqlConfiguration {
     @BindingAnnotation
     public @interface PostgresqlDatabaseName {}
 
+    @Qualifier
+    @Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.METHOD })
+    @Retention(RetentionPolicy.RUNTIME)
+    @BindingAnnotation
+    public @interface PostgresqlPoolSize {}
+
+    @Qualifier
+    @Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.METHOD })
+    @Retention(RetentionPolicy.RUNTIME)
+    @BindingAnnotation
+    public @interface PostgresqlPoolSettings {}
+
 }

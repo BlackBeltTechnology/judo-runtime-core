@@ -22,9 +22,11 @@ package hu.blackbelt.judo.runtime.core.guice.dao.rdbms.postgresql;
 
 
 import javax.sql.DataSource;
+import java.util.Map;
 
 import com.google.inject.AbstractModule;
 import com.google.inject.Singleton;
+import com.google.inject.TypeLiteral;
 
 import hu.blackbelt.judo.dispatcher.api.Sequence;
 import hu.blackbelt.judo.runtime.core.guice.dao.rdbms.PlatformTransactionManagerProvider;
@@ -49,6 +51,7 @@ public class JudoPostgresqlModule extends AbstractModule {
         String password = JudoPostgresqlModuleConfiguration.DEFAULT.getPassword();
         String databaseName = JudoPostgresqlModuleConfiguration.DEFAULT.getDatabaseName();
         Integer poolSize = JudoPostgresqlModuleConfiguration.DEFAULT.getPoolSize();
+        Map<String, String> poolSettings = JudoPostgresqlModuleConfiguration.DEFAULT.getPoolSettings();
         PlatformTransactionManager platformTransactionManager = JudoPostgresqlModuleConfiguration.DEFAULT.getPlatformTransactionManager();
         MapperFactory mapperFactory = JudoPostgresqlModuleConfiguration.DEFAULT.getMapperFactory();
         RdbmsParameterMapper rdbmsParameterMapper = JudoPostgresqlModuleConfiguration.DEFAULT.getRdbmsParameterMapper();;
@@ -65,6 +68,7 @@ public class JudoPostgresqlModule extends AbstractModule {
                                  String password,
                                  String databaseName,
                                  Integer poolSize,
+                                 Map<String, String> poolSettings,
                                  PlatformTransactionManager platformTransactionManager,
                                  MapperFactory mapperFactory,
                                  RdbmsParameterMapper rdbmsParameterMapper,
@@ -81,6 +85,7 @@ public class JudoPostgresqlModule extends AbstractModule {
                     .password(password)
                     .databaseName(databaseName)
                     .poolSize(poolSize)
+                    .poolSettings(poolSettings)
                     .platformTransactionManager(platformTransactionManager)
                     .mapperFactory(mapperFactory)
                     .rdbmsParameterMapper(rdbmsParameterMapper)
@@ -112,6 +117,8 @@ public class JudoPostgresqlModule extends AbstractModule {
         bind(String.class).annotatedWith(PostgresqlConfiguration.PostgresqlUser.class).toInstance(configuration.getUser());
         bind(String.class).annotatedWith(PostgresqlConfiguration.PostgresqlPassword.class).toInstance(configuration.getPassword());
         bind(String.class).annotatedWith(PostgresqlConfiguration.PostgresqlDatabaseName.class).toInstance(configuration.getDatabaseName());
+        bind(Integer.class).annotatedWith(PostgresqlConfiguration.PostgresqlPoolSize.class).toInstance(configuration.getPoolSize());
+        bind(new TypeLiteral<Map<String, String>>() {}).annotatedWith(PostgresqlConfiguration.PostgresqlPoolSettings.class).toInstance(configuration.getPoolSettings());
     }
 
 

@@ -8,6 +8,7 @@ import lombok.*;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
+import java.util.Map;
 
 @Builder
 @AllArgsConstructor
@@ -28,6 +29,9 @@ public class JudoPostgresqlModuleConfiguration {
     String databaseName = "judo";
     @Builder.Default
     Integer poolSize = 10;
+    /** More settings of the HikariCP connection pool by property name, for example {@code connectionTimeout}. */
+    @Builder.Default
+    Map<String, String> poolSettings = Map.of();
     @Builder.Default
     PlatformTransactionManager platformTransactionManager = null;
     @Builder.Default
