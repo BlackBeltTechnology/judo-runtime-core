@@ -6,4 +6,4 @@ behaviour-specific checks to the authorizers in `.behaviours`.
 
 | File | Purpose |
 |---|---|
-| `DefaultAccessManager.java` | ASM-annotation-driven `AccessManager`. Lombok `@Builder` takes `@NonNull asmModel` and optional `authenticationInterceptorProvider`; constructor precomputes `publicActors` and the 12 `BehaviourAuthorizer` instances. → see `DefaultAccessManager.AGENTS.md` `success()` of interceptors runs last, after permission checks. See JNG-6509. |
+| `DefaultAccessManager.java` | ASM-annotation-driven `AccessManager`. Lombok `@Builder` takes `@NonNull asmModel` and optional `authenticationInterceptorProvider`; constructor precomputes `publicActors` and the 12 `BehaviourAuthorizer` instances. → see `DefaultAccessManager.AGENTS.md` |
