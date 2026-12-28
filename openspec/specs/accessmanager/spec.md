@@ -14,8 +14,8 @@ The accessmanager module provides the default implementation of the `AccessManag
 1. `DefaultAccessManager.authorizeOperation` checks that the principal is a `JudoPrincipal`.
 2. Verifies that the operation is exposed to the calling actor (via `exposedBy` annotations) or is a metadata/principal operation.
 3. Verifies signed identifier provenance (if present) is also exposed to the actor.
-4. Invokes `AuthenticationInterceptor.success` callbacks for suitable interceptors.
-5. Delegates to the appropriate `BehaviourAuthorizer` to check CRUD permission flags.
+4. Delegates to the appropriate `BehaviourAuthorizer` to check CRUD permission flags.
+5. Invokes `AuthenticationInterceptor.success` callbacks for suitable interceptors.
 
 ## Requirements
 
@@ -111,6 +111,11 @@ The accessmanager module provides the default implementation of the `AccessManag
 - **GIVEN** an `AuthenticationInterceptor` registered via `AuthenticationInterceptorProvider` that is suitable for the operation
 - **WHEN** `authorizeOperation` completes exposure and CRUD checks successfully
 - **THEN** `interceptor.success(operation, signedIdentifier, exchange, claim, realm, client, attributes)` is invoked
+
+#### Scenario: Missing permission
+- **GIVEN** an operation that is exposed to the actor, and an owner without the required create, update or delete permission
+- **WHEN** `authorizeOperation` is called
+- **THEN** `AccessDeniedException` SHALL be thrown and `success` SHALL NOT be invoked
 
 ### Requirement: Public Actor Resolution
 `DefaultAccessManager` SHALL identify public actors as those actor types without a realm annotation value.
