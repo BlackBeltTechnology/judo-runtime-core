@@ -45,7 +45,7 @@ public class JudoJettyModule extends AbstractModule {
         /** Seconds until an unused thread above {@code minThreads} is closed. */
         @Builder.Default
         Integer idleTimeout = 120;
-        /** Seconds running requests may take when the server is stopped, 0 interrupts them. */
+        /** Seconds running requests may take when the server is stopped, 0 closes their connections at once. */
         @Builder.Default
         Integer stopTimeout = 10;
         /** {@code false}: the port is closed until {@link JettyContainer#start()} is called. */
