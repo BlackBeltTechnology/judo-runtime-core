@@ -44,3 +44,5 @@ the object injected into a `@JudoTest` method parameter.
 - `build`: JQL extraction, artifact never opened. `load`: restore the generated `<model>-query.model` or fail ("... missing ..."). `auto`: restore when usable, else build.
 - The fixture still hands the factory to `JudoDefaultModule.queryFactory(...)`, so the module's provider is bypassed.
 - Tests: `FixtureQueryModelModeTest`.
+
+Creates schema itself, so sets `rdbmsIgnoreVersionCheck(true)`. See JNG-6502.

@@ -10,3 +10,5 @@
 `queryModelMode` option copied by the builder and bound as `@QueryModelMode`; no second `ExpressionModel` binding. See change: persisted-query-model
 
 Binds `@PlatformZoneId ZoneId` from `platformZoneId`, logs it. See change: JNG-6485.
+
+Binds `SimpleLiquibaseExecutor` to `SimpleLiquibaseExecutorProvider`: schema version check unless `rdbmsIgnoreVersionCheck`. See JNG-6502.

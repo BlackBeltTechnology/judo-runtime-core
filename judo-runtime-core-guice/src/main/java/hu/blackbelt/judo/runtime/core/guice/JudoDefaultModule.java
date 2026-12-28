@@ -46,6 +46,7 @@ import hu.blackbelt.judo.runtime.core.guice.core.CoercererProvider;
 import hu.blackbelt.judo.runtime.core.guice.core.DataTypeManagerProvider;
 import hu.blackbelt.judo.runtime.core.guice.core.ExtendableCoercererProvider;
 import hu.blackbelt.judo.runtime.core.guice.core.UUIDIdentifierProviderProvider;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.liquibase.SimpleLiquibaseExecutor;
 import hu.blackbelt.judo.runtime.core.guice.dao.rdbms.*;
 import hu.blackbelt.judo.runtime.core.guice.dispatcher.*;
 import hu.blackbelt.judo.runtime.core.dao.core.collectors.InstanceCollector;
@@ -107,6 +108,7 @@ public class JudoDefaultModule extends AbstractModule {
         Long rdbmsSequenceStart = JudoDefaultModuleConfiguration.DEFAULT.getRdbmsSequenceStart();
         Long rdbmsSequenceIncrement = JudoDefaultModuleConfiguration.DEFAULT.getRdbmsSequenceIncrement();
         Boolean rdbmsSequenceCreateIfNotExists = JudoDefaultModuleConfiguration.DEFAULT.getRdbmsSequenceCreateIfNotExists();
+        Boolean rdbmsIgnoreVersionCheck = JudoDefaultModuleConfiguration.DEFAULT.getRdbmsIgnoreVersionCheck();
         RdbmsResolver RdbmsResolver = JudoDefaultModuleConfiguration.DEFAULT.getRdbmsResolver();
         VariableResolver VariableResolver = JudoDefaultModuleConfiguration.DEFAULT.getVariableResolver();
         RdbmsBuilder RdbmsBuilder = JudoDefaultModuleConfiguration.DEFAULT.getRdbmsBuilder();
@@ -162,6 +164,7 @@ public class JudoDefaultModule extends AbstractModule {
                             Long rdbmsSequenceStart,
                             Long rdbmsSequenceIncrement,
                             Boolean rdbmsSequenceCreateIfNotExists,
+                            Boolean rdbmsIgnoreVersionCheck,
                             RdbmsResolver rdbmsResolver,
                             VariableResolver variableResolver,
                             RdbmsBuilder rdbmsBuilder,
@@ -217,6 +220,7 @@ public class JudoDefaultModule extends AbstractModule {
                     .rdbmsSequenceStart(rdbmsSequenceStart)
                     .rdbmsSequenceIncrement(rdbmsSequenceIncrement)
                     .rdbmsSequenceCreateIfNotExists(rdbmsSequenceCreateIfNotExists)
+                    .rdbmsIgnoreVersionCheck(rdbmsIgnoreVersionCheck)
                     .rdbmsResolver(rdbmsResolver)
                     .variableResolver(variableResolver)
                     .rdbmsBuilder(rdbmsBuilder)
@@ -299,6 +303,8 @@ public class JudoDefaultModule extends AbstractModule {
         bind(Long.class).annotatedWith(JudoConfigurationQualifiers.RdbmsSequenceStart.class).toInstance(configuration.getRdbmsSequenceStart());
         bind(Long.class).annotatedWith(JudoConfigurationQualifiers.RdbmsSequenceIncrement.class).toInstance(configuration.getRdbmsSequenceIncrement());
         bind(Boolean.class).annotatedWith(JudoConfigurationQualifiers.RdbmsSequenceCreateIfNotExists.class).toInstance(configuration.getRdbmsSequenceCreateIfNotExists());
+        bind(Boolean.class).annotatedWith(JudoConfigurationQualifiers.RdbmsIgnoreVersionCheck.class).toInstance(configuration.getRdbmsIgnoreVersionCheck());
+        bind(SimpleLiquibaseExecutor.class).toProvider(SimpleLiquibaseExecutorProvider.class);
     }
 
     protected void configureRdbmsResolver() {
