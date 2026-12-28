@@ -62,7 +62,7 @@ public abstract class TransactionalBehaviourCall implements BehaviourCall {
 
         try {
             return callInTransaction(exchange, operation);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             if (transactionStatus != null) {
                 try {
                     if (transactionStatus.isNewTransaction()) {

@@ -69,7 +69,7 @@ public class TransactionalOperationCall implements Function<Payload, Payload> {
                 error = true;
             }
             return ret;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             if (transactionStatus != null) {
                 try {
                     transactionManager.rollback(transactionStatus);

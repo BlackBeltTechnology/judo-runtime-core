@@ -59,7 +59,7 @@ The dispatcher SHALL execute write operations within a transaction that commits 
 
 #### Scenario: Transaction rollback on exception
 - **GIVEN** a `TransactionalBehaviourCall` subclass with a configured `PlatformTransactionManager`
-- **WHEN** `callInTransaction` throws an exception
+- **WHEN** `callInTransaction` throws an exception or an `Error`
 - **THEN** `transactionManager.rollback(transactionStatus)` is called and the exception is propagated
 
 ### Requirement: Read-Only Operations Always Roll Back
