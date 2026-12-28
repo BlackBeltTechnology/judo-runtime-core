@@ -39,6 +39,8 @@ import hu.blackbelt.judo.runtime.core.guice.JudoModelLoader;
 import hu.blackbelt.judo.runtime.core.guice.dao.rdbms.hsqldb.JudoHsqldbModule;
 import hu.blackbelt.judo.dao.api.ValidationResult;
 import org.eclipse.emf.ecore.EOperation;
+import org.eclipse.emf.ecore.EReference;
+import org.eclipse.emf.ecore.EcoreFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -117,17 +119,43 @@ class AuthenticationInterceptorTest {
         assertEquals(List.of("authenticate Alice"), calls);
     }
 
+    /** JNG-6509 */
+    @Test
+    void successIsNotCalledIfThePermissionIsMissing() {
+        register(new Recorder());
+        AsmUtils.addExtensionAnnotationDetails(operation, "behaviour", Map.of("type", "updateInstance"));
+        final EReference producer = EcoreFactory.eINSTANCE.createEReference();
+        producer.setName("orders");
+        producer.setEType(operation.getEContainingClass());
+        operation.getEContainingClass().getEStructuralFeatures().add(producer);
+        AsmUtils.addExtensionAnnotation(producer, "exposedBy", ACTOR);
+        AsmUtils.addExtensionAnnotationDetails(producer, "permissions", Map.of("update", "false"));
+        final SignedIdentifier identifier = SignedIdentifier.builder().identifier("1").producedBy(producer).build();
+
+        assertThrows(AccessDeniedException.class, () -> call(ACTOR, identifier));
+        assertEquals(List.of("authenticate Alice"), calls);
+
+        calls.clear();
+        AsmUtils.getExtensionAnnotationByName(producer, "permissions", false).orElseThrow().getDetails().put("update", "true");
+        call(ACTOR, identifier);
+        assertEquals(List.of("authenticate Alice", "success Alice"), calls);
+    }
+
     private void register(final AuthenticationInterceptor interceptor) {
         injector.getInstance(AuthenticationInterceptorProvider.class).getAuthenticationInterceptors().add(interceptor);
     }
 
     /** What the dispatcher does before an exposed operation. */
     private void call(final String client) {
+        call(client, null);
+    }
+
+    private void call(final String client, final SignedIdentifier signedIdentifier) {
         final Map<String, Object> exchange = new HashMap<>(Map.of(
                 Dispatcher.PRINCIPAL_KEY, JudoPrincipal.builder().name("Alice").realm("realm").client(client).attributes(Map.of()).build(),
                 "__operationFullyQualifiedName", AsmUtils.getOperationFQName(operation)));
         injector.getInstance(ActorResolver.class).authenticateActor(exchange);
-        injector.getInstance(AccessManager.class).authorizeOperation(operation, null, exchange);
+        injector.getInstance(AccessManager.class).authorizeOperation(operation, signedIdentifier, exchange);
     }
 
     private class Recorder implements AuthenticationInterceptor {
