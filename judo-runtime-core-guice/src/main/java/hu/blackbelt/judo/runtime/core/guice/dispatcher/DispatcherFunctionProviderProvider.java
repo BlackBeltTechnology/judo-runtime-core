@@ -20,32 +20,19 @@ package hu.blackbelt.judo.runtime.core.guice.dispatcher;
  * #L%
  */
 
+import com.google.inject.Inject;
 import com.google.inject.Provider;
-import hu.blackbelt.judo.dao.api.Payload;
+import hu.blackbelt.judo.meta.asm.runtime.AsmModel;
 import hu.blackbelt.judo.runtime.core.dispatcher.DispatcherFunctionProvider;
-import org.eclipse.emf.ecore.EOperation;
-
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Function;
+import hu.blackbelt.judo.runtime.core.dispatcher.DispatcherFunctionRegistry;
 
 public class DispatcherFunctionProviderProvider implements Provider<DispatcherFunctionProvider> {
+
+    @Inject
+    AsmModel asmModel;
+
     @Override
     public DispatcherFunctionProvider get() {
-        final Map<EOperation, Function<Payload, Payload>> scripts = new HashMap<>();
-        final Map<EOperation, Function<Payload, Payload>> sdkFunctions = new HashMap<>();
-
-        DispatcherFunctionProvider dispatcherFunctionProvider = new DispatcherFunctionProvider() {
-            @Override
-            public Map<EOperation, Function<Payload, Payload>> getSdkFunctions() {
-                return sdkFunctions;
-            }
-
-            @Override
-            public Map<EOperation, Function<Payload, Payload>> getScriptFunctions() {
-                return scripts;
-            }
-        };
-        return dispatcherFunctionProvider;
+        return new DispatcherFunctionRegistry(asmModel);
     }
 }
