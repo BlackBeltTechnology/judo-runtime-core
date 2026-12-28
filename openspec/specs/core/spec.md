@@ -76,6 +76,19 @@ The `MetricsCollector` interface SHALL support starting and stopping named measu
 - **WHEN** `stop("B")` is called (a different key than the last started)
 - **THEN** an `IllegalStateException` is thrown
 
+### Requirement: Platform settings outside Karaf
+`RuntimeVariableResolver` SHALL find settings by the names they have on Karaf, in a properties file, in environment variables with the prefix `JUDO_PLATFORM_` and in system properties; a later source SHALL override an earlier one.
+
+#### Scenario: Environment of a Karaf deployment
+- **GIVEN** the environment variable `JUDO_PLATFORM_RDBMS_DB_HOST=db`
+- **WHEN** `rdbmsDbHost` is read
+- **THEN** the value SHALL be `db`, unless a system property `rdbmsDbHost` or `judo.platform.rdbms.db.host` is set
+
+#### Scenario: Wrong value
+- **GIVEN** `JUDO_PLATFORM_RDBMS_DB_PORT=abc`
+- **WHEN** `rdbmsDbPort` is read as a number
+- **THEN** an exception SHALL name the variable, its source and its value
+
 ### Requirement: Recursive payload traversal
 The `PayloadTraverser` SHALL recursively traverse a `Payload` tree by following `EReference` relationships on an `EClass`, invoking a processor at each node.
 
