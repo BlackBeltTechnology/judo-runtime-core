@@ -85,7 +85,7 @@ public class KeycloakUserManagerProvider implements Provider<KeycloakUserManager
     public KeycloakUserManager get() {
         KeycloakUserManager keycloakUserManager = KeycloakUserManager.builder()
                 .enabled(Objects.requireNonNullElse(keycloakUserManagerEnabled, true))
-                .updateExistingUsers(Objects.requireNonNullElse(keycloakUserManagerUpdateExistingUsers,false))
+                .updateExistingUsers(Objects.requireNonNullElse(keycloakUserManagerUpdateExistingUsers, true))
                 .requiredActions(Objects.requireNonNullElse(keycloakUserManagerRequiredActions, ""))
                 .asyncServiceCall(Objects.requireNonNullElse(keycloakUserManagerAsyncServiceCall, true))
                 .retryMaxAttempts(Objects.requireNonNullElse(keycloakUserManagerRetryMaxAttempts, 1000))
