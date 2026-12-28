@@ -59,7 +59,7 @@ public class JudoKeycloakModuleConfiguration {
     Boolean keycloakUserManagerEnabled = true;
 
     @Builder.Default
-    Boolean keycloakUserManagerUpdateExistingUsers = false;
+    Boolean keycloakUserManagerUpdateExistingUsers = true;
 
     @Builder.Default
     String keycloakUserManagerRequiredActions = "";

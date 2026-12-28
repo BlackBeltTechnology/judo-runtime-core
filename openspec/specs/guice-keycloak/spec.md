@@ -63,6 +63,16 @@ The module SHALL bind `KeycloakUserManager` for managing users in Keycloak realm
 - **WHEN** `configureKeycloakUserManager()` is invoked
 - **THEN** `KeycloakUserManager` SHALL be bound via `KeycloakUserManagerProvider` as an eager singleton
 
+#### Scenario: Changes of users reach Keycloak
+- **GIVEN** a `JudoKeycloakModule` with `keycloakUserManagerEnabled` true (default)
+- **WHEN** a principal of a managed actor is created, updated or deleted through the `DAO`
+- **THEN** the user SHALL be created, updated or deleted in the realm of the actor, with the rules of `UserManagedWrappedDao`, as on Karaf
+
+#### Scenario: User manager disabled
+- **GIVEN** `keycloakUserManagerEnabled(false)`
+- **WHEN** the injector creates the `DAO`
+- **THEN** it SHALL NOT be wrapped, and no user SHALL be changed in Keycloak
+
 ### Requirement: Realm Synchronization
 The module SHALL bind `KeycloakRealmSynchronizer` for synchronizing JUDO model-derived realms with Keycloak.
 

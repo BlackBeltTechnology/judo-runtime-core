@@ -34,6 +34,8 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.executors.ModifyStatementExecuto
 import hu.blackbelt.judo.runtime.core.dao.rdbms.executors.SelectStatementExecutor;
 import hu.blackbelt.judo.runtime.core.guice.JudoConfigurationQualifiers;
 import hu.blackbelt.judo.runtime.core.query.QueryFactory;
+import hu.blackbelt.judo.runtime.core.security.UserManagedWrappedDao;
+import hu.blackbelt.judo.runtime.core.security.UserManager;
 
 import javax.annotation.Nullable;
 import javax.sql.DataSource;
@@ -78,6 +80,11 @@ public class RdbmsDAOProvider implements Provider<DAO> {
     @Nullable
     private Boolean optimisticLockEnabled = true;
 
+    /** Bound by the module of the identity provider, for example JudoKeycloakModule. */
+    @Inject(optional = true)
+    @Nullable
+    private UserManager userManager;
+
     @Override
     @SuppressWarnings("unchecked")
     public DAO get() {
@@ -94,6 +101,16 @@ public class RdbmsDAOProvider implements Provider<DAO> {
                 .queryFactory(queryFactory)
                 ;
 
-        return builder.build();
+        final DAO dao = builder.build();
+        if (userManager == null) {
+            return dao;
+        }
+        // changes of users go to the identity provider too, as on Karaf
+        return UserManagedWrappedDao.builder()
+                .delegatee(dao)
+                .userManager(userManager)
+                .context(context)
+                .identifierProvider(identifierProvider)
+                .build();
     }
 }

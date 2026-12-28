@@ -65,8 +65,8 @@ Injector injector = Guice.createInjector(
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `keycloakUserManagerEnabled` | Boolean | `true` | Enable user management |
-| `keycloakUserManagerUpdateExistingUsers` | Boolean | `false` | Update existing users |
+| `keycloakUserManagerEnabled` | Boolean | `true` | Users created, changed or deleted through the `DAO` are created, changed or deleted in Keycloak too |
+| `keycloakUserManagerUpdateExistingUsers` | Boolean | `true` | If a created user already exists in Keycloak, update it instead of failing |
 | `keycloakUserManagerRequiredActions` | String | `""` | Required user actions |
 | `keycloakUserManagerAsyncServiceCall` | Boolean | `true` | Async user operations |
 | `keycloakUserManagerRetryMaxAttempts` | Integer | `1000` | Max retry attempts |
