@@ -6,3 +6,5 @@ Contracts: `queryFactory.getQuery` must know the type else `IllegalArgumentExcep
 Constructor registers every expression translator (`MeasuredDecimalConstantTranslator`, comparisons, `KleeneTranslator`, `StringComparisonTranslator`, ...) into `Translator` under `METRICS_SELECT_*`/`METRICS_COUNT_*` scoped metrics with `rdbmsBuilder.openConstantFields()` scope; `getFieldValue` coerces to declared types (custom type registration, `EEnum` → `Integer`, byte arrays → `FileType`, Timestamp/Time offset fixup). Rows are read by `LocalDateTimeColumnMapRowMapper`; custom types still get `java.sql.Timestamp`, their converters are registered for it. See change: JNG-6429
 
 **Moved types.** `Context` (request-time filter conversion through `QueryFactory.dataExpressionToFeature`) is imported from `hu.blackbelt.judo.tatami.asm2query`, no longer from `hu.blackbelt.judo.runtime.core.query`. Its counters are the factory's `getNextSourceIndex()` / `getNextTargetIndex()`, so aliases continue after a restored query model. See change: persisted-query-model
+
+`selectMetadata`: `__createdBy` reads `CREATE_USERNAME`, `__createdById` reads `CREATE_USER_ID`. See change: JNG-6482.

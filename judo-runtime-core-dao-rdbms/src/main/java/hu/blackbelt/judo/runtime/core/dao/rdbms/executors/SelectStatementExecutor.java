@@ -276,7 +276,7 @@ public class SelectStatementExecutor extends StatementExecutor {
                 final Object idInRecord = extract.apply(StatementExecutor.ID_COLUMN_NAME);
                 final Object entityTypeInRecord = extract.apply(StatementExecutor.ENTITY_TYPE_COLUMN_NAME);
                 final Object entityVersionInRecord = extract.apply(StatementExecutor.ENTITY_VERSION_COLUMN_NAME);
-                final Object entityCreateUsernameInRecord = extract.apply(StatementExecutor.ENTITY_CREATE_USER_ID_COLUMN_NAME);
+                final Object entityCreateUsernameInRecord = extract.apply(StatementExecutor.ENTITY_CREATE_USERNAME_COLUMN_NAME);
                 final Object entityCreateUserIdInRecord = extract.apply(StatementExecutor.ENTITY_CREATE_USER_ID_COLUMN_NAME);
                 final Object entityCreateTimestampInRecord = extract.apply(StatementExecutor.ENTITY_CREATE_TIMESTAMP_COLUMN_NAME);
                 final Object entityUpdateUsernameInRecord = extract.apply(StatementExecutor.ENTITY_UPDATE_USERNAME_COLUMN_NAME);
