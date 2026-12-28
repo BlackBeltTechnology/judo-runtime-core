@@ -23,6 +23,7 @@ package hu.blackbelt.judo.runtime.core.guice.dao.rdbms.hsqldb;
 import com.google.inject.Inject;
 import com.google.inject.Provider;
 import org.hsqldb.server.Server;
+import org.hsqldb.server.ServerConstants;
 
 import javax.annotation.Nullable;
 import java.io.File;
@@ -88,6 +89,10 @@ public class HsqldbServerProvider implements Provider<Server> {
         server.setPort(dbPort);
         server.setNoSystemExit(true);
         server.start();
+        // start() does not throw. Without this check the data source would connect to whatever uses the port.
+        if (server.getState() != ServerConstants.SERVER_STATE_ONLINE) {
+            throw new IllegalStateException("Could not start the HSQLDB server on port " + dbPort + " with database " + dbPath, server.getServerError());
+        }
         return server;
     }
 }

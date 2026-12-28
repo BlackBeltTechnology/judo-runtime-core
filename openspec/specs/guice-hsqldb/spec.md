@@ -45,6 +45,16 @@ The module SHALL conditionally start an embedded HSQLDB `Server` based on the `r
 - **WHEN** `configureServer()` is invoked
 - **THEN** `Server` SHALL be bound via `HsqldbServerProvider` in Singleton scope
 
+#### Scenario: Server uses its settings
+- **GIVEN** `runServer(true)` with a `databaseName`, `databasePath` and `port`
+- **WHEN** the application starts, stops and starts again
+- **THEN** the server SHALL use them, and the data of the first run SHALL be there
+
+#### Scenario: Port is occupied
+- **GIVEN** another process that uses the `port`
+- **WHEN** the application starts
+- **THEN** the start SHALL fail and name the port, and the application SHALL NOT connect to the other server
+
 #### Scenario: Server not started when runServer is false
 - **GIVEN** `JudoHsqldbModuleConfiguration` with `runServer` set to `false` (the default)
 - **WHEN** `configureServer()` is invoked
