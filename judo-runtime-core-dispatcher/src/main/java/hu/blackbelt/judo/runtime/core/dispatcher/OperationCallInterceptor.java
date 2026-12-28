@@ -64,8 +64,8 @@ public interface OperationCallInterceptor {
      * @param operation - Which operation is performed.
      * @param parameterPayload - The operation call input parameter
      *
-     * @return The payload which will be used to perform the call. When ignoreDecoratedCall is true
-     * it has to return the decorated call return type's payload.
+     * @return The payload which the next interceptor and then the call get. Return parameterPayload if it does not change.
+     * When ignoreDecoratedCall is true, the result of the call is what postCall returns.
      * @throws InterceptorCallBusinessException serializable behaviour exception.
      */
     default Object preCall(EOperation operation, Object parameterPayload) throws InterceptorCallBusinessException {
@@ -76,8 +76,9 @@ public interface OperationCallInterceptor {
      * Called after the original decorated function call.
      * @param operation - Which operation is performed
      * @param parameterPayload - The operation call input parameter
-     * @param returnPayload - The operation call output parameter. It can be list or payload.
-     * @return The {@link Payload} or {@link Collection} of {@link Payload} which will be returned of the call.
+     * @param returnPayload - The operation call output parameter, or what the previous interceptor returned. It can be list or payload.
+     * @return The {@link Payload} or {@link Collection} of {@link Payload} which the next interceptor gets, or which will be returned of the call.
+     * Return returnPayload if it does not change.
      * @throws InterceptorCallBusinessException serializable behaviour exception.
      */
     default Object postCall(EOperation operation, Object parameterPayload, Object returnPayload) throws InterceptorCallBusinessException {
