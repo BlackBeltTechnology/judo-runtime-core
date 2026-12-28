@@ -53,11 +53,11 @@
         <antlr4-version>4.5.1-1</antlr4-version>
         <mockito-version>5.17.0</mockito-version>
         <jupiter-version>5.13.4</jupiter-version>
-        <judo-tatami-core-version>1.1.4.20261227_090715_e1b98715_develop</judo-tatami-core-version>
+        <judo-tatami-core-version>1.1.4.20261228_231824_a684648a_develop</judo-tatami-core-version>
 
         <!-- Model versions -->
         <judo-meta-rdbms-version>1.0.2.20261228_161745_55f97b8a_develop</judo-meta-rdbms-version>
-        <judo-rdbms-schema-version>1.0.0.20261228_164637_bb2e0a31_develop</judo-rdbms-schema-version>
+        <judo-rdbms-schema-version>1.0.0.20261228_233044_268f3e5f_develop</judo-rdbms-schema-version>
         <judo-meta-asm-version>1.1.4.20261228_162351_821d4a55_develop</judo-meta-asm-version>
         <judo-meta-expression-version>1.0.5.20261228_162823_f680947e_develop</judo-meta-expression-version>
         <judo-meta-expression-asm-version>1.0.5.20261228_163712_16733c8d_develop</judo-meta-expression-asm-version>
@@ -72,7 +72,7 @@
         <judo-operation-utils-version>1.1.3.20261228_162751_ad34ca49_develop</judo-operation-utils-version>
 
         <judo-meta-psm-version>1.3.0.20261228_162604_841cd9da_develop</judo-meta-psm-version>
-        <judo-tatami-base-version>1.1.6.20261228_163950_b8148b32_develop</judo-tatami-base-version>
+        <judo-tatami-base-version>1.1.6.20261228_232400_68d1a3ae_develop</judo-tatami-base-version>
 
         <mapper-version>1.0.4.20261208_192443_8aafd4ff_develop</mapper-version>
         <osgi-filestore-version>1.3.1.20261228_161508_da521c6d_develop</osgi-filestore-version>
