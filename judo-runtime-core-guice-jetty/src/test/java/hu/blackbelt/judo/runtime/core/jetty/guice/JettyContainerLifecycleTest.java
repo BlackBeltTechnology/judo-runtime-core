@@ -93,6 +93,7 @@ class JettyContainerLifecycleTest {
 
         final CompletableFuture<HttpResponse<String>> running = getAsync();
         assertTrue(requestArrived.await(5, TimeUnit.SECONDS));
+        assertFalse(running.isDone(), "the request is running when the server is stopped");
         container.stop();
 
         assertEquals("done", running.get(5, TimeUnit.SECONDS).body());

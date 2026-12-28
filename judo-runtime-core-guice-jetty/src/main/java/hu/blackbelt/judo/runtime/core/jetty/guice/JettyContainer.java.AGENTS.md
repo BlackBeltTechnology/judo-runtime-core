@@ -2,7 +2,7 @@
 
 | File | Purpose |
 | --- | --- |
-| `JettyContainer.java` | Owns embedded Jetty lifecycle. `@Builder` ctor sizes `QueuedThreadPool` from `maxThreads`/`minThreads`/`idleTimeout` (seconds), adds `ServerConnector` on `port` (<=0 maps to 8080), mounts `ServletContextHandler` (SESSIONS) with `SessionHandler` at `contextPath`; port stays closed. `start()` opens port, `isRunning()` tells state, `stop()` waits for running requests at most `stopTimeout` seconds. |
+| `JettyContainer.java` | Owns embedded Jetty lifecycle. `@Builder` ctor sizes `QueuedThreadPool` from `maxThreads`/`minThreads`/`idleTimeout` (seconds), adds `ServerConnector` on `port` (<=0 maps to 8080), mounts `ServletContextHandler` (SESSIONS) with `SessionHandler` at `contextPath`; port stays closed. `start()` opens port, `isRunning()` tells state, `stop()` waits `stopTimeout` seconds for running requests, then interrupts them. |
 
 **JNG-6487** Failed start throws `IllegalStateException` with cause, so injector creation fails. `stop()` also works after failed start: pool threads are not daemons, would keep process alive.
 

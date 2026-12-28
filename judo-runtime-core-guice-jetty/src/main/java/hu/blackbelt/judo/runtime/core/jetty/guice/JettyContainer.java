@@ -94,7 +94,7 @@ public class JettyContainer {
     }
 
     /**
-     * Accepts no more requests and waits for the running ones, at most {@link #stopTimeout} seconds.
+     * Accepts no more requests and waits {@link #stopTimeout} seconds for the running ones, then interrupts them.
      */
     public void stop() {
         try {

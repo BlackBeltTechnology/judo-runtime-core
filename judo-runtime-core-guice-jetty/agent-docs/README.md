@@ -67,7 +67,7 @@ private JettyContainer jettyContainer;
 // The server starts together with the injector. With autoStart(false) open the port when the application is ready:
 jettyContainer.start();
 
-// Waits for the running requests, at most stopTimeout seconds
+// Waits stopTimeout seconds for the running requests, then interrupts them (which can take a second more)
 jettyContainer.stop();
 ```
 
