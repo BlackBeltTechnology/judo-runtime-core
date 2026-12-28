@@ -131,6 +131,15 @@ public class DefaultAccessManager implements AccessManager {
                     .build());
         }
 
+        authorizers.stream()
+                .filter(authorizer -> authorizer.isSuitableForOperation(operation))
+                .forEach(authorizer -> {
+                    if (log.isDebugEnabled()) {
+                        log.debug("Authorizing {} on {}", actorFqName, AsmUtils.getOperationFQName(operation));
+                    }
+                    authorizer.authorize(actorFqName, publicActors, signedIdentifier, operation);
+                });
+
         if (authenticationInterceptorProvider != null && principal != null) {
 
             JudoPrincipal judoPrincipal = principal instanceof JudoPrincipal ? (JudoPrincipal) principal : null;
@@ -151,14 +160,5 @@ public class DefaultAccessManager implements AccessManager {
                                 judoPrincipal != null ? judoPrincipal.getAttributes() : null);
                     });
         }
-
-        authorizers.stream()
-                .filter(authorizer -> authorizer.isSuitableForOperation(operation))
-                .forEach(authorizer -> {
-                    if (log.isDebugEnabled()) {
-                        log.debug("Authorizing {} on {}", actorFqName, AsmUtils.getOperationFQName(operation));
-                    }
-                    authorizer.authorize(actorFqName, publicActors, signedIdentifier, operation);
-                });
     }
 }
