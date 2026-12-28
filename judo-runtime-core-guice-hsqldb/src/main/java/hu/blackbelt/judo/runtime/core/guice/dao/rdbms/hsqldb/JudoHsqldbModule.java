@@ -89,6 +89,7 @@ public class JudoHsqldbModule extends AbstractModule {
         }
     }
     protected void configure() {
+        configureOptions();
         configureDialect();
         configureMapperFactory();
         configureRdbmsParameterMapper();
@@ -100,9 +101,16 @@ public class JudoHsqldbModule extends AbstractModule {
     }
 
     protected void configureOptions() {
-        bind(Integer.class).annotatedWith(HsqlDbConfigurationQualifier.HsqldbServerPort.class).toInstance(configuration.getPort());
-        bind(String.class).annotatedWith(HsqlDbConfigurationQualifier.HsqldbServerDatabaseName.class).toInstance(configuration.getDatabaseName());
-        bind(File.class).annotatedWith(HsqlDbConfigurationQualifier.HsqldbServerDatabasePath.class).toInstance(configuration.getDatabasePath());
+        // without a value the server uses a free port, a generated name or a temporary file
+        if (configuration.getPort() != null) {
+            bind(Integer.class).annotatedWith(HsqlDbConfigurationQualifier.HsqldbServerPort.class).toInstance(configuration.getPort());
+        }
+        if (configuration.getDatabaseName() != null) {
+            bind(String.class).annotatedWith(HsqlDbConfigurationQualifier.HsqldbServerDatabaseName.class).toInstance(configuration.getDatabaseName());
+        }
+        if (configuration.getDatabasePath() != null) {
+            bind(File.class).annotatedWith(HsqlDbConfigurationQualifier.HsqldbServerDatabasePath.class).toInstance(configuration.getDatabasePath());
+        }
     }
 
     protected void configureServer() {
