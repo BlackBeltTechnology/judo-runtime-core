@@ -63,6 +63,17 @@ Injector injector = Guice.createInjector(
 Dispatcher dispatcher = injector.getInstance(Dispatcher.class);
 ```
 
+### Initializer scripts
+
+Operations of the model marked as initializer (for example to create the first user) do not run by themselves. Run them
+once the operations are registered, before the web server opens its port:
+
+```java
+injector.getInstance(InitializerScriptExecutor.class).execute();
+```
+
+A failed initializer does not keep the others from running; `execute()` then throws an exception that names the failed ones.
+
 ## Configuration Options
 
 | Option | Default | Description |

@@ -143,6 +143,22 @@ The default `VariableResolver` SHALL resolve the categories `ACTOR`, `PRINCIPAL`
 - **WHEN** variable `userName` of category `ACTOR` is resolved
 - **THEN** the attribute of the actor SHALL be returned
 
+### Requirement: Initializer Scripts
+`InitializerScriptExecutor.execute()` SHALL run every unbound operation without parameters that is annotated as `initializer`, one after the other in the order of the model, with the rules of `InitScriptExecutor` on Karaf. The runtime SHALL NOT call it by itself: the application calls it once its operations are registered and before it serves requests.
+
+#### Scenario: Every start
+- **WHEN** `execute()` is called on a later start
+- **THEN** the initializers SHALL run again
+
+#### Scenario: Failed initializer
+- **GIVEN** an initializer that throws an exception or has no implementation
+- **WHEN** `execute()` is called
+- **THEN** its changes SHALL be rolled back, the other initializers SHALL run, and `execute()` SHALL throw an exception that names every failed initializer
+
+#### Scenario: Context
+- **WHEN** an initializer runs
+- **THEN** it SHALL NOT see the `Context` of the caller or of another initializer, and SHALL NOT leave values in the `Context` of the caller
+
 ### Requirement: Component Scanning
 `ComponentScanModule` SHALL use the Reflections library to scan a given package for classes annotated with specified annotations and bind them in Guice.
 
