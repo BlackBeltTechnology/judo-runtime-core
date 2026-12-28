@@ -4,14 +4,14 @@ import com.google.inject.Provider;
 import hu.blackbelt.judo.runtime.core.accessmanager.api.AuthenticationInterceptor;
 import hu.blackbelt.judo.runtime.core.accessmanager.api.AuthenticationInterceptorProvider;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class DefaultAuthenticationInterceptorProviderProvider implements Provider<AuthenticationInterceptorProvider> {
     @Override
     public AuthenticationInterceptorProvider get() {
-        final List<AuthenticationInterceptor> interceptors = new ArrayList<>();
+        final List<AuthenticationInterceptor> interceptors = new CopyOnWriteArrayList<>();
 
         return new AuthenticationInterceptorProvider() {
             @Override
