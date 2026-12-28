@@ -111,9 +111,10 @@ class RuntimeVariableResolverTest {
 
     @Test
     void ownPrefix() {
-        final RuntimeVariableResolver resolver = RuntimeVariableResolver.builder().prefix("MY_APP_").environment(Map.of("MY_APP_PORT", "1")).build();
+        final RuntimeVariableResolver resolver = RuntimeVariableResolver.builder().prefix("MY_APP_").environment(Map.of("MY_APP_PORT", "1")).systemProperties(new Properties()).build();
 
         assertEquals(1, resolver.getVariableAsInteger("port", 2));
+        assertThrows(IllegalArgumentException.class, () -> RuntimeVariableResolver.builder().prefix("").build());
     }
 
     private static RuntimeVariableResolver resolver(final Path file, final Map<String, String> environment, final String... systemProperties) {

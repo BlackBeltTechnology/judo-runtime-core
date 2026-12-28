@@ -64,6 +64,9 @@ public class RuntimeVariableResolver {
     @Builder
     private RuntimeVariableResolver(final String prefix, final Path propertiesFile, final Map<String, String> environment, final Properties systemProperties) {
         final String environmentPrefix = Objects.requireNonNullElse(prefix, DEFAULT_PREFIX);
+        if (environmentPrefix.isBlank()) {
+            throw new IllegalArgumentException("Every environment variable would be a setting without a prefix");
+        }
         if (propertiesFile != null) {
             addProperties(propertiesFile.toString(), load(propertiesFile), environmentPrefix);
         }
