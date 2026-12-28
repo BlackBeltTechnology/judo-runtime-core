@@ -29,6 +29,7 @@ import hu.blackbelt.judo.runtime.core.jaxrs.cxf.server.guice.CxfQualifiers;
 import hu.blackbelt.judo.runtime.core.security.OpenIdConfigurationProvider;
 import hu.blackbelt.judo.runtime.core.security.PasswordPolicy;
 import hu.blackbelt.judo.runtime.core.security.RealmExtractor;
+import hu.blackbelt.judo.runtime.core.security.UserManager;
 import hu.blackbelt.judo.runtime.core.security.keycloak.KeycloakAdminClient;
 import hu.blackbelt.judo.runtime.core.security.keycloak.KeycloakConnector;
 import hu.blackbelt.judo.runtime.core.security.keycloak.KeycloakRealmSynchronizer;
@@ -185,6 +186,10 @@ public class JudoKeycloakModule extends AbstractModule {
 
     protected void configureKeycloakUserManager() {
         bind(KeycloakUserManager.class).toProvider(KeycloakUserManagerProvider.class).asEagerSingleton();
+        if (!Boolean.FALSE.equals(configuration.getKeycloakUserManagerEnabled())) {
+            // the DAO passes the changes of users on to it
+            bind(UserManager.class).to(KeycloakUserManager.class);
+        }
     }
 
     protected void configureRealmSyncornizer() {

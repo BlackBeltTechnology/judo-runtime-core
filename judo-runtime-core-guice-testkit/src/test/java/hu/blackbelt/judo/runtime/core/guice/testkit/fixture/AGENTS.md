@@ -20,3 +20,4 @@
 | `SingletonModelLoaderKeyingTest.java` | JNG-6374 regression: SINGLETON model loader cache keyed by `(modelName, dialect, modelSource)` — distinct keys must NOT share `JudoModelLoader`. Operates via `singletonModelLoadersForTesting()`. |
 | `SingletonRuntimeMapTest.java` | Singleton runtime map identity/lifecycle: equal `ByClassCacheKey` → same `CachedRuntime`, distinct keys → different; `closeAllSingletonRuntimes()` closes each entry once and clears map. |
 | `SingletonShareInjectorFlagTest.java` | Routing coverage of `SINGLETON + shareInjector` combos: uniform with `BY_CLASS` (reverses the always-cache carve-out); method-level SINGLETON still bypasses cache. |
+| `UserManagedDaoTest.java` | Real DAO on HSQLDB with Northwind and mocked `UserManager`: create/update/delete passed on, `ROLLBACK` skipped, works without manager. See JNG-6504. |
