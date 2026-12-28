@@ -22,10 +22,13 @@ package hu.blackbelt.judo.runtime.core.guice.dao.rdbms.postgresql;
 
 import com.google.inject.Inject;
 import com.google.inject.Provider;
+import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.postgresql.ds.PGSimpleDataSource;
 
 import javax.sql.DataSource;
+import java.util.Map;
+import java.util.Properties;
 
 public class PostgresqlDataSourceProvider implements Provider<DataSource> {
 
@@ -50,27 +53,29 @@ public class PostgresqlDataSourceProvider implements Provider<DataSource> {
     @PostgresqlConfiguration.PostgresqlDatabaseName
     public String databaseName;
 
+    @Inject(optional = true)
+    @PostgresqlConfiguration.PostgresqlPoolSize
+    public Integer poolSize = JudoPostgresqlModuleConfiguration.DEFAULT.getPoolSize();
+
+    @Inject(optional = true)
+    @PostgresqlConfiguration.PostgresqlPoolSettings
+    public Map<String, String> poolSettings = JudoPostgresqlModuleConfiguration.DEFAULT.getPoolSettings();
 
     @Override
     public DataSource get() {
+        final PGSimpleDataSource postgresql = new PGSimpleDataSource();
+        postgresql.setUrl("jdbc:postgresql://" + host + ":" + port + "/" + databaseName);
+        postgresql.setUser(user);
+        postgresql.setPassword(password);
 
-        boolean hikari = true;
-        boolean pooled = true;
+        final Properties settings = new Properties();
+        settings.setProperty("maximumPoolSize", String.valueOf(poolSize));
+        settings.putAll(poolSettings);
 
-        String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + databaseName;
-        DataSource pg;
-        PGSimpleDataSource pgSimpleDataSource = new PGSimpleDataSource();
-        pgSimpleDataSource.setUrl(jdbcUrl);
-        pgSimpleDataSource.setUser(user);
-        pgSimpleDataSource.setPassword(password);
-        pg = pgSimpleDataSource;
-
-        DataSource dataSource = pg;
-        if (hikari) {
-            HikariDataSource hikariDataSource = new HikariDataSource();
-            hikariDataSource.setDataSource(pg);
-            dataSource = hikariDataSource;
-        }
-        return dataSource;
+        // the constructor with a HikariConfig would connect to the database at once
+        final HikariDataSource pool = new HikariDataSource();
+        new HikariConfig(settings).copyStateTo(pool);
+        pool.setDataSource(postgresql);
+        return pool;
     }
 }
