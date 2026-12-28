@@ -31,6 +31,12 @@ public class JudoConfigurationQualifiers {
     @Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.METHOD })
     @Retention(RetentionPolicy.RUNTIME)
     @BindingAnnotation
+    public @interface PlatformZoneId {}
+
+    @Qualifier
+    @Target({ ElementType.FIELD, ElementType.PARAMETER, ElementType.METHOD })
+    @Retention(RetentionPolicy.RUNTIME)
+    @BindingAnnotation
     public @interface RdbmsDaoChunkSize {}
 
     @Qualifier

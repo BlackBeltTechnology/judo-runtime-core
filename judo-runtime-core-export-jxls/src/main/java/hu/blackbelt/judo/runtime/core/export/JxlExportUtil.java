@@ -51,7 +51,7 @@ public class JxlExportUtil {
                 .orElseThrow(() -> new IllegalArgumentException("Invalid enumeration value '" + oldValue + "' of type: " + AsmUtils.getClassifierFQName(dataType)));
     }
 
-    private static Collection<Map<String, Object>> transformPayloadList(final AsmUtils asmUtils, Collection<Payload> payloadList, Map<String, EClassifier> targetTypes) {
+    private static Collection<Map<String, Object>> transformPayloadList(final AsmUtils asmUtils, Collection<Payload> payloadList, Map<String, EClassifier> targetTypes, final ZoneId zoneId) {
         Collection<Map<String, Object>> transformed = new ArrayList<>();
 
         if (payloadList == null) {
@@ -82,9 +82,8 @@ public class JxlExportUtil {
                         && targetTypes.get(key).getInstanceClass() != null
                         && targetTypes.get(key).getInstanceClass().equals(LocalDateTime.class)) {
                     ZoneId utcZone = ZoneId.of("UTC");
-                    ZoneId localZone = ZoneId.systemDefault();
                     ZonedDateTime utcZonedDateTime = ((LocalDateTime) value).atZone(utcZone);
-                    value = utcZonedDateTime.withZoneSameInstant(localZone);
+                    value = utcZonedDateTime.withZoneSameInstant(zoneId);
                 }
 
                 if (value != null && targetTypes.containsKey(key)
@@ -120,7 +119,12 @@ public class JxlExportUtil {
         return in;
     }
 
+    /** Timestamps are written in the default zone of the JVM. */
     public static void createExcelExport(AsmModel asmModel, String sheetName, OutputStream outputStream, List<Payload> list, Map<String, EClassifier> targetTypes, List<String> attributes) throws IOException {
+        createExcelExport(asmModel, sheetName, outputStream, list, targetTypes, attributes, ZoneId.systemDefault());
+    }
+
+    public static void createExcelExport(AsmModel asmModel, String sheetName, OutputStream outputStream, List<Payload> list, Map<String, EClassifier> targetTypes, List<String> attributes, ZoneId zoneId) throws IOException {
         Workbook workbook = new XSSFWorkbook();
         createTemplateSheet(workbook, sheetName, targetTypes, attributes, list.size() == 0);
 
@@ -141,7 +145,7 @@ public class JxlExportUtil {
                 EachCommand employeeEachCommand = new EachCommand("context", "list", dataArea);
                 headerArea.addCommand("A2:" + column +"2", employeeEachCommand);
 
-                Collection<Map<String, Object>> transformedPayloadList = transformPayloadList(new AsmUtils(asmModel.getResourceSet()), list, targetTypes);
+                Collection<Map<String, Object>> transformedPayloadList = transformPayloadList(new AsmUtils(asmModel.getResourceSet()), list, targetTypes, zoneId);
                 if (transformedPayloadList != null && transformedPayloadList.size() != 0) {
                     Context context = new ContextImpl();
                     context.putVar("list", transformedPayloadList);
@@ -153,7 +157,12 @@ public class JxlExportUtil {
         }
     }
 
+    /** Timestamps are written in the default zone of the JVM. */
     public static InputStream createExcelExportToInputStream(AsmModel asmModel, String sheetName, OutputStream outputStream, List<Payload> list, Map<String, EClassifier> targetTypes, List<String> attributes) throws IOException {
+        return createExcelExportToInputStream(asmModel, sheetName, outputStream, list, targetTypes, attributes, ZoneId.systemDefault());
+    }
+
+    public static InputStream createExcelExportToInputStream(AsmModel asmModel, String sheetName, OutputStream outputStream, List<Payload> list, Map<String, EClassifier> targetTypes, List<String> attributes, ZoneId zoneId) throws IOException {
         Workbook workbook = new XSSFWorkbook();
         createTemplateSheet(workbook, sheetName, targetTypes, attributes, list.size() == 0);
 
@@ -176,7 +185,7 @@ public class JxlExportUtil {
             EachCommand employeeEachCommand = new EachCommand("context", "list", dataArea);
             headerArea.addCommand("A2:" + column +"2", employeeEachCommand);
 
-            Collection<Map<String, Object>> transformedPayloadList = transformPayloadList(new AsmUtils(asmModel.getResourceSet()), list, targetTypes);
+            Collection<Map<String, Object>> transformedPayloadList = transformPayloadList(new AsmUtils(asmModel.getResourceSet()), list, targetTypes, zoneId);
             if (transformedPayloadList != null && transformedPayloadList.size() != 0) {
                 Context context = new ContextImpl();
                 context.putVar("list", transformedPayloadList);

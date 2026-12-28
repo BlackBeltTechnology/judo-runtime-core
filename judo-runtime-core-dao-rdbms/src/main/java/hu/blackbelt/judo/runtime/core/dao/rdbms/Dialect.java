@@ -20,10 +20,23 @@ package hu.blackbelt.judo.runtime.core.dao.rdbms;
  * #L%
  */
 
+import javax.sql.DataSource;
+import java.time.ZoneId;
+
 public interface Dialect {
 
     String getName();
 
     String getDualTable();
+
+    /**
+     * Prepare the database for converting timestamps between UTC and the given zone. It is called once, when the DAO is
+     * created, before the first query.
+     *
+     * @param dataSource data source of the DAO
+     * @param zoneId     time zone of expressions, see {@link hu.blackbelt.judo.runtime.core.PlatformTimeZone}
+     */
+    default void prepareTimeZone(DataSource dataSource, ZoneId zoneId) {
+    }
 
 }

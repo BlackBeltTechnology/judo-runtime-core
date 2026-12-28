@@ -24,6 +24,8 @@ import java.io.Serializable;
 import java.security.Principal;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -65,6 +67,7 @@ import hu.blackbelt.judo.runtime.core.dao.core.values.Metadata;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.executors.ModifyStatementExecutor;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.executors.SelectStatementExecutor;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.executors.StatementExecutor;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilder;
 import hu.blackbelt.judo.runtime.core.query.QueryFactory;
 import lombok.Builder;
 import lombok.Getter;
@@ -135,6 +138,9 @@ public class RdbmsDAOImpl extends AbstractRdbmsDAO implements DAO {
 
         this.selectStatementExecutor = selectStatementExecutor;
         this.modifyStatementExecutor = modifyStatementExecutor;
+
+        final RdbmsBuilder rdbmsBuilder = selectStatementExecutor.getRdbmsBuilder();
+        rdbmsBuilder.getDialect().prepareTimeZone(dataSource, rdbmsBuilder.getZoneId());
     }
 
     private BiConsumer<EClass, Payload> getDefaultValuesApplier() {
@@ -328,6 +334,13 @@ public class RdbmsDAOImpl extends AbstractRdbmsDAO implements DAO {
                         new NamedParameterJdbcTemplate(dataSource), reference, navigationSourceIdentifiers != null ? new HashSet<>(navigationSourceIdentifiers) : null, queryCustomizer);
     }
 
+    /**
+     * Stored timestamps are UTC with millisecond precision, same as the current timestamp variable of expressions.
+     */
+    private static LocalDateTime currentTimestamp() {
+        return LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
+    }
+
     @Override
     protected Payload insertPayload(EClass clazz, Payload payload, QueryCustomizer queryCustomizer, boolean checkMandatoryFeatures) throws SQLException {
         checkState(!Boolean.FALSE.equals(context.getAs(Boolean.class, STATEFUL)) || Boolean.TRUE.equals(context.getAs(Boolean.class, ROLLBACK)), "INSERT is not supported in stateless operation");
@@ -335,7 +348,7 @@ public class RdbmsDAOImpl extends AbstractRdbmsDAO implements DAO {
         final Payload actor = context.getAs(Payload.class, Dispatcher.ACTOR_KEY);
         final Principal principal = context.getAs(Principal.class, Dispatcher.PRINCIPAL_KEY);
         final Metadata metadata = Metadata.<Serializable>buildMetadata()
-                .timestamp(LocalDateTime.now())
+                .timestamp(currentTimestamp())
                 .userId(actor != null ? actor.getAs(identifierProvider.getType(), identifierProvider.getName()) : null)
                 .username(principal != null ? principal.getName() : null)
                 .build();
@@ -490,7 +503,7 @@ public class RdbmsDAOImpl extends AbstractRdbmsDAO implements DAO {
         final Payload actor = context.getAs(Payload.class, Dispatcher.ACTOR_KEY);
         final Principal principal = context.getAs(Principal.class, Dispatcher.PRINCIPAL_KEY);
         final Metadata metadata = Metadata.<Serializable>buildMetadata()
-                .timestamp(LocalDateTime.now())
+                .timestamp(currentTimestamp())
                 .userId(actor != null ? actor.getAs(identifierProvider.getType(), identifierProvider.getName()) : null)
                 .username(principal != null ? principal.getName() : null)
                 .build();

@@ -22,14 +22,14 @@ package hu.blackbelt.judo.runtime.core.dispatcher.environment;
 
 import lombok.*;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.function.Supplier;
 
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class CurrentDateProvider implements Supplier<LocalDate> {
+public class CurrentDateProvider implements InstantSupplier<LocalDate> {
 
     @Builder.Default
     @Setter
@@ -37,6 +37,11 @@ public class CurrentDateProvider implements Supplier<LocalDate> {
 
     @Override
     public LocalDate get() {
-        return LocalDate.now(zoneId);
+        return get(Instant.now());
+    }
+
+    @Override
+    public LocalDate get(final Instant instant) {
+        return LocalDate.ofInstant(instant, zoneId);
     }
 }

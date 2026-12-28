@@ -59,3 +59,5 @@ bean: both are hard requirements, nothing here falls back for them.
 - An application defining its own model beans has no `JudoModelLoader` and no `PersistedQueryModel` bean: digests are `null`, no locator, the query model is built.
 - `judo.queryModel.mode=load` without a usable artifact fails the context start (the bean is a singleton created at refresh).
 - Tests: `QueryModelSpringContextTest` (present / absent / corrupt / stale x default / auto / load / build, own model beans, single `ExpressionModel` bean).
+
+`judo.platform.default-zone-id` property (environment `JUDO_PLATFORM_DEFAULT_ZONE_ID`), empty → JVM zone. See change: JNG-6485.

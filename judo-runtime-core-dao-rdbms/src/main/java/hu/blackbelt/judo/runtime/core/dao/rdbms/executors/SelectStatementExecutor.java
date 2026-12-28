@@ -148,6 +148,7 @@ import org.eclipse.emf.ecore.ENamedElement;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.EReference;
 import org.eclipse.emf.ecore.util.EcoreUtil;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
@@ -160,6 +161,8 @@ import static hu.blackbelt.judo.meta.query.util.builder.QueryBuilders.newSubSele
 @Slf4j
 public class SelectStatementExecutor extends StatementExecutor {
 
+    private static final RowMapper<Map<String, Object>> ROW_MAPPER = new LocalDateTimeColumnMapRowMapper();
+
     private static final String METRICS_SELECT_PREPARE = "select-prepare";
     private static final String METRICS_SELECT_PROCESSING = "select-processing";
     private static final String METRICS_SELECT_QUERY = "select-query";
@@ -170,6 +173,7 @@ public class SelectStatementExecutor extends StatementExecutor {
 
     private final Translator translator = new Translator();
     private final MetricsCollector metricsCollector;
+    @Getter
     private final RdbmsBuilder rdbmsBuilder;
     private final QueryFactory queryFactory;
     private final DataTypeManager dataTypeManager;
@@ -246,7 +250,7 @@ public class SelectStatementExecutor extends StatementExecutor {
 
         final Collection<Map<String, Object>> results;
         try (MetricsCancelToken ignored = metricsCollector.start(METRICS_SELECT_QUERY)) {
-            results = jdbcTemplate.queryForList("SELECT " + StatementExecutor.ID_COLUMN_NAME + ", " +
+            results = jdbcTemplate.query("SELECT " + StatementExecutor.ID_COLUMN_NAME + ", " +
                     StatementExecutor.ENTITY_TYPE_COLUMN_NAME + ", " +
                     StatementExecutor.ENTITY_VERSION_COLUMN_NAME + ", " +
                     StatementExecutor.ENTITY_CREATE_USERNAME_COLUMN_NAME + ", " +
@@ -256,7 +260,7 @@ public class SelectStatementExecutor extends StatementExecutor {
                     StatementExecutor.ENTITY_UPDATE_USER_ID_COLUMN_NAME + ", " +
                     StatementExecutor.ENTITY_UPDATE_TIMESTAMP_COLUMN_NAME +
                     "\nFROM " + rdbmsBuilder.getTableName(entityType) +
-                    "\nWHERE " + StatementExecutor.ID_COLUMN_NAME + " = :id", parameters);
+                    "\nWHERE " + StatementExecutor.ID_COLUMN_NAME + " = :id", parameters, ROW_MAPPER);
         }
 
         if (!results.isEmpty()) {
@@ -859,7 +863,7 @@ public class SelectStatementExecutor extends StatementExecutor {
             } else {
                 List<Map<String, Object>> resultSet = new ArrayList<>();
                 try (MetricsCancelToken ct = metricsCollector.start(METRICS_SELECT_QUERY)) {
-                    resultSet = jdbcTemplate.queryForList(sql, sqlParameters);
+                    resultSet = jdbcTemplate.query(sql, sqlParameters, ROW_MAPPER);
                 }
                 try (MetricsCancelToken ct = metricsCollector.start(METRICS_SELECT_PROCESSING)) {
                     mapResults(results, jdbcTemplate, query, resultSet, chunk, mask, referenceChain, withoutFeatures, queryParameters, subSelectStack);
@@ -1130,6 +1134,11 @@ public class SelectStatementExecutor extends StatementExecutor {
                 className = FileType.class.getName();
             } else {
                 className = attribute.getEAttributeType().getInstanceClassName();
+            }
+
+            // converters of custom types are registered for the JDBC type
+            if (customTypeName.isPresent() && value instanceof LocalDateTime) {
+                value = Timestamp.valueOf((LocalDateTime) value);
             }
 
             // jdbc adds unnecessary offset from client

@@ -41,6 +41,8 @@ them to `modifyStatementExecutor`. All declare `throws SQLException`.
   `"Containment already set"`.
 - **Range queries** require an input payload (`"Missing input to get range"`) and a
   persisted instance (`"The given instance (payload) is not stored"`).
+- **Metadata timestamps** (`CREATE_TIMESTAMP`, `UPDATE_TIMESTAMP`) are UTC, truncated to milliseconds, like every
+  stored timestamp. See change: JNG-6483.
 - **Optimistic locking** is on unless explicitly constructed with `false`; the flag
   is forwarded into the update statement build.
 
@@ -49,3 +51,5 @@ them to `modifyStatementExecutor`. All declare `throws SQLException`.
 `CREATED` = `__$created` and `DEFAULT_VALUES_LOADED_KEY` = `__defaultValuesLoaded`
 are public payload markers; `STATEFUL` / `ROLLBACK` are private `Context` keys.
 Per-`EClass` defaults presence is memoised in `hasDefaultsMap`.
+
+Constructor calls `Dialect.prepareTimeZone(dataSource, rdbmsBuilder.getZoneId())`: opens a connection when zone is not UTC. One place for Karaf, Guice, Spring, tests. See change: JNG-6485.
