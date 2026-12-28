@@ -107,6 +107,11 @@ The module SHALL create the schema of a database only if no model version is sto
 - **WHEN** the application starts
 - **THEN** the start SHALL fail at once with a report of the differences, and the tables of the application SHALL NOT be changed
 
+#### Scenario: Model without a usable version
+- **GIVEN** a model whose version is not a version number, for example the `$MODEL_VERSION_PLACEHOLDER$` of every JSL model
+- **WHEN** the application starts
+- **THEN** `0.0.0` SHALL be stored, and the models SHALL be compared as usual
+
 #### Scenario: Check switched off
 - **GIVEN** `rdbmsIgnoreVersionCheck` set to true
 - **WHEN** the application starts

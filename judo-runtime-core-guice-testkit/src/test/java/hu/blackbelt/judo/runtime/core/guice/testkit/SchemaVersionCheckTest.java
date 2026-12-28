@@ -91,6 +91,18 @@ class SchemaVersionCheckTest {
         }
 
         @Test
+        void modelWithoutUsableVersionIsCheckedToo() {
+            final String version = "$MODEL_VERSION_PLACEHOLDER$"; // every JSL model has it
+            start(version, "CUSTOMER");
+            assertThat(storedVersion(), equalTo("0.0.0"));
+
+            start(version, "CUSTOMER");
+
+            assertThrows(CreationException.class, () -> start(version, "CUSTOMER", "INVOICE"));
+            assertThat(exists("INVOICE"), equalTo(false));
+        }
+
+        @Test
         void sameModelStartsAgain() {
             start("1.0.0", "CUSTOMER");
             start("1.0.1", "CUSTOMER");
