@@ -36,53 +36,44 @@ public class CallInterceptorUtil<P, R> {
     }
 
 
+    /**
+     * Every interceptor gets the value of the previous one. Async interceptors get it too, but cannot change it.
+     */
     public P preCallInterceptors(P inputParameter) throws InterceptorCallBusinessException {
         P ret = inputParameter;
-        boolean callDecorated = true;
         for (OperationCallInterceptor interceptor : interceptorProvider.getInterceptorsForOperation(asmModel, operation)) {
-            callDecorated = callDecorated && !interceptor.ignoreDecoratedCall();
-            if (!interceptor.async()) {
-                Object o = interceptor.preCall(operation, inputParameter);
-                if (o == null || parameterType.isAssignableFrom(o.getClass())) {
-                    ret = (P) o;
-                } else {
-                    throw new IllegalArgumentException("The interceptor call return type: " + o.getClass().getName()
-                            + " does not match with expected type: " + parameterType.getName());
-                }
+            final P current = ret;
+            if (interceptor.async()) {
+                CompletableFuture.runAsync(() -> interceptor.preCall(operation, current));
             } else {
-                Object finalInputParameter = inputParameter;
-                CompletableFuture.runAsync(() -> {
-                    interceptor.preCall(operation, finalInputParameter);
-                });
+                ret = checkType(parameterType, interceptor.preCall(operation, current));
             }
         }
         return ret;
     }
 
-
-
-    public R postCallInterceptors(P inputParameter,
-                                               R returnPayload) throws InterceptorCallBusinessException {
+    /**
+     * Every interceptor gets the result of the previous one. Async interceptors get it too, but cannot change it.
+     */
+    public R postCallInterceptors(P inputParameter, R returnPayload) throws InterceptorCallBusinessException {
         R ret = returnPayload;
-        boolean callDecorated = true;
         for (OperationCallInterceptor interceptor : interceptorProvider.getInterceptorsForOperation(asmModel, operation)) {
-            callDecorated = callDecorated && !interceptor.ignoreDecoratedCall();
-            if (!interceptor.async()) {
-                Object o  = interceptor.postCall(operation, inputParameter, returnPayload);
-                if (o == null || returnType.isAssignableFrom(o.getClass())) {
-                    ret = (R) o;
-                } else {
-                    throw new IllegalArgumentException("The interceptor call return type: " + o.getClass().getName()
-                            + " does not match with expected type: " + returnType.getName());
-                }
+            final R current = ret;
+            if (interceptor.async()) {
+                CompletableFuture.runAsync(() -> interceptor.postCall(operation, inputParameter, current));
             } else {
-                Object finalInputParameter = inputParameter;
-                CompletableFuture.runAsync(() -> {
-                    interceptor.preCall(operation, finalInputParameter);
-                });
+                ret = checkType(returnType, interceptor.postCall(operation, inputParameter, current));
             }
         }
         return ret;
+    }
+
+    private static <T> T checkType(Class<T> type, Object value) {
+        if (value != null && !type.isInstance(value)) {
+            throw new IllegalArgumentException("The interceptor call return type: " + value.getClass().getName()
+                    + " does not match with expected type: " + type.getName());
+        }
+        return type.cast(value);
     }
 
 }

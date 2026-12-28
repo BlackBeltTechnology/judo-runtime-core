@@ -260,6 +260,16 @@ The dispatcher SHALL support operation call interceptors that can modify input p
 - **WHEN** a behaviour call completes
 - **THEN** `postCallInterceptors` is invoked with both the input parameters and the result
 
+#### Scenario: Several interceptors
+- **GIVEN** several interceptors for one operation
+- **WHEN** the operation is called
+- **THEN** each interceptor SHALL get the value that the previous one returned, in `preCall` and in `postCall`
+
+#### Scenario: Async interceptor
+- **GIVEN** an interceptor with `async()` = `true`
+- **WHEN** the operation is called
+- **THEN** its `preCall` and its `postCall` SHALL run once each on another thread, and their return values SHALL be ignored
+
 ### Requirement: Response Key Filtering Cost Independent of Type Width Per Key
 The decision whether a response key is a public member of its row's type SHALL be derived from the type's structural features at most once per distinct type per conversion. Checking an individual key against that derived result SHALL take constant time. It SHALL NOT rescan the type's structural features or evaluate model annotations for each key or each row.
 
