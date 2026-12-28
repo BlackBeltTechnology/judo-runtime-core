@@ -219,11 +219,16 @@ public class QueryModelLoadOrBuildTest {
     }
 
     /**
-     * TP-35: the artifact is cut at 50 %; the WARN has the parse cause, the boot goes on with the build.
+     * TP-35: the artifact is cut at about 50 %; the WARN has the parse cause, the boot goes on with the build.
      */
     @Test
     void corruptXmiBuilds() {
-        final byte[] truncated = Arrays.copyOf(saved.artifact, saved.artifact.length / 2);
+        // cut right after a tag: inside a closing tag the parser reports another cause, and the length differs per run
+        int cut = saved.artifact.length / 2;
+        while (saved.artifact[cut - 1] != '>') {
+            cut--;
+        }
+        final byte[] truncated = Arrays.copyOf(saved.artifact, cut);
         final String warning = assertWarnedAndBuilt(saved.decision(saved.locator(truncated, new AtomicInteger())), "restoring the saved query model failed");
         assertThat(warning, containsString("XML document structures must start and end within the same entity"));
     }
