@@ -267,12 +267,16 @@ final class Component {
         if (service != null) {
             return type == ServiceReference.class ? OsgiApi.reference(descriptor.name(), service) : service.getInstance();
         }
+        if (type.isAnnotation()) {
+            return PropertyType.create(type, properties);
+        }
         return type == BundleContext.class ? context.getBundleContext() : context;
     }
 
     private static Method lifecycleMethod(final Class<?> type, final String declared, final String defaultName) throws NoSuchMethodException {
         final List<Class<?>> supported = List.of(ComponentContext.class, BundleContext.class, Map.class);
-        final Method method = method(type, declared == null ? defaultName : declared, parameters -> supported.containsAll(List.of(parameters)));
+        final Method method = method(type, declared == null ? defaultName : declared, parameters -> Arrays.stream(parameters)
+                .allMatch(parameter -> supported.contains(parameter) || PropertyType.isSupported(parameter)));
         if (method == null && declared != null) {
             throw new NoSuchMethodException(type.getName() + "." + declared + " with parameters that the component bridge supports");
         }

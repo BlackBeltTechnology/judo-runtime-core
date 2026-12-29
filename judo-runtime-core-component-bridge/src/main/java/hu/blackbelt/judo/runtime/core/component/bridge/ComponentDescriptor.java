@@ -42,10 +42,12 @@ import java.util.Set;
  * Declarative Services descriptor of one component. Everything that the bridge does not support is an error, also what
  * it does not know: a feature that is ignored would make the component behave differently than on Karaf.
  *
+ * @param configurationPid      name of the configuration, null if the component ignores configurations
+ * @param configurationRequired without a configuration the component does not start
  * @param activate   null if the descriptor does not name the method; then a method "activate" is used if there is one
  * @param deactivate null if the descriptor does not name the method; then a method "deactivate" is used if there is one
  */
-record ComponentDescriptor(URL source, String name, String implementation, String activate, String deactivate, Map<String, Object> properties,
+record ComponentDescriptor(URL source, String name, String implementation, String configurationPid, boolean configurationRequired, String activate, String deactivate, Map<String, Object> properties,
                            List<String> interfaces, List<Reference> references) {
 
     /**
@@ -56,7 +58,7 @@ record ComponentDescriptor(URL source, String name, String implementation, Strin
     record Reference(String name, String type, String target, boolean optional, boolean dynamic, boolean greedy, String bind, String unbind, String field) {
     }
 
-    /** Without influence as long as the bridge does not have configurations and service properties do not change. */
+    /** Without influence, because configurations and service properties do not change while the application runs. */
     private static final Set<String> NO_INFLUENCE = Set.of("immediate", "modified", "updated", "field-option");
 
     static ComponentDescriptor read(final URL source) {
@@ -77,7 +79,11 @@ record ComponentDescriptor(URL source, String name, String implementation, Strin
         }
         final Attributes attributes = new Attributes(source, root);
         attributes.only("enabled", "true");
-        attributes.only("configuration-policy", "optional", "ignore");
+        final String policy = attributes.oneOf("configuration-policy", "optional", "require", "ignore");
+        final String pid = attributes.get("configuration-pid", "$").trim();
+        if (pid.contains(" ")) {
+            throw unsupported(source, "several configurations: " + pid);
+        }
         final String activate = attributes.get("activate", null);
         final String deactivate = attributes.get("deactivate", null);
         final String declaredName = attributes.get("name", null);
@@ -105,10 +111,19 @@ record ComponentDescriptor(URL source, String name, String implementation, Strin
         if (implementation == null) {
             throw new IllegalStateException("No implementation class in " + source);
         }
-        final List<Reference> effective = references.stream().map(r -> r.name() != null && properties.get(r.name() + ".target") instanceof String target
-                ? new Reference(r.name(), r.type(), target, r.optional(), r.dynamic(), r.greedy(), r.bind(), r.unbind(), r.field()) : r).toList();
-        return new ComponentDescriptor(source, declaredName == null ? implementation : declaredName, implementation, activate, deactivate,
-                Map.copyOf(properties), List.copyOf(interfaces), effective);
+        final String name = declaredName == null ? implementation : declaredName;
+        return new ComponentDescriptor(source, name, implementation, policy.equals("ignore") ? null : pid.equals("$") ? name : pid, policy.equals("require"),
+                activate, deactivate, properties, interfaces, references).with(Map.of());
+    }
+
+    /** The configuration overrides the properties of the descriptor. A property "reference.target" overrides the filter of the reference. */
+    ComponentDescriptor with(final Map<String, Object> configuration) {
+        final Map<String, Object> all = new HashMap<>(properties);
+        all.putAll(configuration);
+        final List<Reference> effective = references.stream().map(r -> r.name() != null && all.get(r.name() + ".target") instanceof String filter
+                ? new Reference(r.name(), r.type(), filter, r.optional(), r.dynamic(), r.greedy(), r.bind(), r.unbind(), r.field()) : r).toList();
+        return new ComponentDescriptor(source, name, implementation, configurationPid, configurationRequired, activate, deactivate,
+                Map.copyOf(all), List.copyOf(interfaces), effective);
     }
 
     private static Reference reference(final URL source, final Element element) {
