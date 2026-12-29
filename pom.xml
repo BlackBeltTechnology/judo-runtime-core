@@ -28,7 +28,7 @@
         <!--suppress UnresolvedMavenProperty -->
         <logback-test-config>${maven.multiModuleProjectDirectory}/logback-test.xml</logback-test-config>
         <logback-version>1.5.12</logback-version>
-        <lombok-version>1.18.38</lombok-version>
+        <lombok-version>1.18.48</lombok-version>
 
         <osgi-default-import>
             com.google.common.*;version="[30.0,34)",
@@ -51,7 +51,7 @@
         <keycloak-adapter-version>17.0.1</keycloak-adapter-version>
         <resilience4j-version>2.0.2</resilience4j-version>
         <antlr4-version>4.5.1-1</antlr4-version>
-        <mockito-version>5.17.0</mockito-version>
+        <mockito-version>5.25.0</mockito-version>
         <jupiter-version>5.13.4</jupiter-version>
         <judo-tatami-core-version>1.1.4.20261228_231824_a684648a_develop</judo-tatami-core-version>
 
@@ -84,7 +84,7 @@
         <sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
         <sonar.language>java</sonar.language>
         <sonar.java.source>${java.version}</sonar.java.source>
-        <jacoco.version>0.8.12</jacoco.version>
+        <jacoco.version>0.8.16</jacoco.version>
     </properties>
 
     <url>http://github.com/${project-repositoryId}</url>
@@ -133,6 +133,9 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>3.10.1</version>
+                    <configuration>
+                        <proc>full</proc>
+                    </configuration>
                 </plugin>
 
                 <plugin>
@@ -442,7 +445,7 @@
             <dependency>
                 <groupId>org.testcontainers</groupId>
                 <artifactId>testcontainers</artifactId>
-                <version>1.21.1</version>
+                <version>1.21.4</version>
                 <scope>test</scope>
             </dependency>
 
@@ -456,14 +459,14 @@
             <dependency>
                 <groupId>org.testcontainers</groupId>
                 <artifactId>junit-jupiter</artifactId>
-                <version>1.21.1</version>
+                <version>1.21.4</version>
                 <scope>test</scope>
             </dependency>
 
             <dependency>
                 <groupId>org.testcontainers</groupId>
                 <artifactId>postgresql</artifactId>
-                <version>1.21.1</version>
+                <version>1.21.4</version>
                 <scope>test</scope>
             </dependency>
 
