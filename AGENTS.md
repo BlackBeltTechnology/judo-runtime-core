@@ -133,8 +133,8 @@ mvn install -DskipTests
 mvn test -Dtest=ClassName
 ```
 
-Test stack: JUnit 5 (Jupiter) 5.13.4, Mockito 5.17.0, Hamcrest 2.2, and
-TestContainers 1.21.1 — the containerised suites bring up PostgreSQL and
+Test stack: JUnit 5 (Jupiter) 5.13.4, Mockito 5.25.0, Hamcrest 2.2, and
+TestContainers 1.21.4 — the containerised suites bring up PostgreSQL and
 Keycloak, so Docker must be available for `verify` on `guice-postgresql`,
 `guice-cxf` and `guice-keycloak`. Test logging is configured by the
 `logback-test.xml` in the reactor root.
@@ -193,7 +193,7 @@ mvn -Pgenerate-github-asciidoc-diagrams
 |---|---|---|
 | JVM | Java | 21 (LTS) |
 | Build | Maven | 3.8.3+ |
-| Codegen | Lombok | 1.18.38 |
+| Codegen | Lombok | 1.18.48 |
 | DI | Google Guice | 5.1.0 |
 | DI | Spring Framework | 6.2.7 |
 | DI | Spring Boot | 3.5.0 |
@@ -211,8 +211,8 @@ mvn -Pgenerate-github-asciidoc-diagrams
 | Expression | ANTLR | 4.5.1-1 |
 | Expression | Epsilon Runtime | 2.8.0 |
 | Testing | JUnit 5 (Jupiter) | 5.13.4 |
-| Testing | Mockito | 5.17.0 |
-| Testing | TestContainers | 1.21.1 |
+| Testing | Mockito | 5.25.0 |
+| Testing | TestContainers | 1.21.4 |
 | Testing | Hamcrest | 2.2 |
 | Utility | Google Guava | 30.0-jre |
 | Utility | Commons Lang3 | 3.6 |

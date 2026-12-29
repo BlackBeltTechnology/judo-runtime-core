@@ -1181,7 +1181,7 @@ The TestKit includes utilities for mocking environment variables during tests, a
 The environment variable mocking system consists of two main classes:
 
 - **`EnvironmentVariables`** - High-level API for setting environment variables in tests
-- **`EnvironmentVariableMocker`** - Low-level mocking infrastructure using Mockito
+- **`EnvironmentVariableMocker`** - Low-level mocking infrastructure using System Stubs
 
 ### Why Mock Environment Variables?
 
@@ -1793,21 +1793,20 @@ void testWithoutVariable() throws Exception {
 
 ### Common Pitfalls and Solutions
 
-#### Pitfall 1: Forgetting to Initialize Mocker
+#### Pitfall 1: Expecting Mocks After `deinitMocked()`
+
+`EnvironmentVariableMocker.deinitMocked()` drops all connected maps, also those of outer contexts.
 
 ```java
-// ❌ Error: Mocking not initialized
-@Test
-void test() throws Exception {
-    new EnvironmentVariables("VAR", "value").execute(() -> {
-        // This will fail!
-    });
-}
+// ❌ Problem: the mock is dropped before it is used
+EnvironmentVariableMocker.connect(env);
+EnvironmentVariableMocker.deinitMocked();
+System.getenv("VAR"); // original value
 
-// ✅ Solution: Initialize in @BeforeAll
-@BeforeAll
-static void setup() {
-    EnvironmentVariableMocker.initMocked();
+// ✅ Solution: call it when no mock is needed any more
+@AfterAll
+static void teardown() {
+    EnvironmentVariableMocker.deinitMocked();
 }
 ```
 

@@ -90,7 +90,7 @@ class JudoDefaultPostgresqlModuleTest {
                         .withDatabaseName("test")
                         .withExposedPorts(port)
                         .withAccessToHost(true)
-                        .withStartupTimeout(Duration.ofSeconds(10));
+                        .withStartupTimeout(Duration.ofMinutes(3));
         sqlContainer.setPortBindings(Arrays.asList(port + ":" + 5432));
         sqlContainer.start();
 
