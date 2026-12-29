@@ -81,9 +81,9 @@ public abstract class ApplicationComponent<T> {
         uses.add(new Use(type, true, filter));
     }
 
-    protected abstract T create();
+    protected abstract T create() throws Exception;
 
-    protected void connect(final T component, final Services services) {
+    protected void connect(final T component, final Services services) throws Exception {
     }
 
     protected void activate(final T component) throws Exception {
@@ -94,6 +94,13 @@ public abstract class ApplicationComponent<T> {
 
     protected final Map<String, Object> properties() {
         return Collections.unmodifiableMap(properties);
+    }
+
+    /** What others may see: properties that begin with a dot are private to the component. */
+    final Map<String, Object> publicProperties() {
+        final Map<String, Object> visible = new HashMap<>(properties);
+        visible.keySet().removeIf(property -> property.startsWith("."));
+        return Collections.unmodifiableMap(visible);
     }
 
     /** The parameter of an activation method that is an annotation type. */
@@ -152,11 +159,20 @@ public abstract class ApplicationComponent<T> {
             throw new IllegalStateException("A filter in a configuration needs Karaf: " + property + " of " + name);
         });
         properties.putAll(configuration);
-        instance = create();
+        properties.put("component.name", name);
+        try {
+            instance = create();
+        } catch (Exception e) {
+            throw new IllegalStateException("Component " + name + " cannot be created", e);
+        }
     }
 
     final void connect(final Services services) {
-        connect(instance, services);
+        try {
+            connect(instance, services);
+        } catch (Exception e) {
+            throw new IllegalStateException("Component " + name + " cannot be connected", e);
+        }
     }
 
     final void activate() {

@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,6 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class ComponentProcessorTest {
 
     public static final List<String> EVENTS = new ArrayList<>();
+    private static final String EVENTS_ADD = ComponentProcessorTest.class.getName() + ".EVENTS.add(\"%s\");";
 
     /** The generated components of the examples use and provide these. */
     public interface First extends Supplier<Object> {
@@ -186,6 +188,76 @@ public class ComponentProcessorTest {
         assertTrue(e.getMessage().startsWith("Without Karaf a filter can only select the model of the application: (color=red)"), e.getMessage());
     }
 
+    /** A negation is true for each attribute that nobody compares. */
+    @Test
+    void filterWithAnotherAttributeIsAnErrorInANegationToo() throws Exception {
+        source("A", "@Component(property = \"color=red\")", "implements First", "public Object get() { return null; }");
+        source("B", "@Component", "", "@Reference(target = \"(&(judo.model.name=shop)(!(color=red)))\") First first;");
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertTrue(e.getMessage().startsWith("Without Karaf a filter can only select the model of the application: "), e.getMessage());
+    }
+
+    /** Karaf calls methods with these names without an annotation, also those of a base class. Other methods with the name are not meant. */
+    @Test
+    void lifecycleMethodsWithoutAnnotation() throws Exception {
+        source("Base", "", "", "protected void deactivate() { " + EVENTS_ADD.formatted("stop") + " }");
+        source("A", "@Component", "extends Base implements First", "void activate(java.util.Map<String, Object> all) { " + EVENTS_ADD.formatted("start") + " } void activate(String user) { } public Object get() { return null; }");
+
+        start();
+        application.stop();
+        assertEquals(List.of("start", "stop"), EVENTS);
+    }
+
+    /** The names are One, Two and a. */
+    @Test
+    void referencesAreConnectedInTheOrderOfTheirNames() throws Exception {
+        source("A", "@Component", "implements First, Second", "public Object get() { return null; }");
+        source("B", "@Component", "", "@Reference void setTwo(First f) throws java.io.IOException { " + EVENTS_ADD.formatted("two") + " } @Reference void bindOne(Second s) { " + EVENTS_ADD.formatted("one") + " }"
+                + "@Reference(name = \"a\") void three(First f) { " + EVENTS_ADD.formatted("a") + " }");
+        start();
+        assertEquals(List.of("one", "two", "a"), EVENTS);
+    }
+
+    @Test
+    void exceptionsOfApplicationCodeNameTheComponent() throws Exception {
+        source("A", "@Component", "implements First", "@Reference void bind(Second s) throws java.io.IOException { throw new java.io.IOException(\"closed\"); } public Object get() { return null; }");
+        source("B", "@Component", "implements Second", "public B() throws java.io.IOException { } public Object get() { return null; }");
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertEquals("Component shop.A cannot be connected: closed", e.getMessage() + ": " + e.getCause().getMessage());
+    }
+
+    @Test
+    void errorOfOneStopDoesNotKeepTheOthersRunning() throws Exception {
+        source("A", "@Component", "implements First", event("A") + "public Object get() { return null; }");
+        source("B", "@Component", "implements Second", "@Reference First first; @Deactivate void end() { throw new AssertionError(); } public Object get() { return null; }");
+        source("C", "@Component", "", "@Reference Second second; @Activate void begin() throws Exception { throw new Exception(\"no luck\"); }");
+        assertEquals("Component shop.C cannot start", assertThrows(IllegalStateException.class, this::start).getMessage());
+        assertEquals(List.of("start A", "stop A"), EVENTS);
+    }
+
+    @Test
+    void defaultValuesOfTheLifecycleMethods() throws Exception {
+        source("A", "@Component(property = \"component.name=wrong\")", "implements First", "@interface Start { String x() default \"start\"; int[] none() default {}; String _secret() default \"s\"; }"
+                + "@interface Change { String x() default \"change\"; String y() default \"change\"; } @interface Stop { String x() default \"stop\"; }"
+                + "@Deactivate void end(Stop s) { } @Modified void change(Change c) { } @Activate void begin(Start s, java.util.Map<String, Object> all) { seen = all.get(\".hidden\"); } Object seen;"
+                + "public Object get() { return seen; }");
+        configurations.put("shop.A", Map.of(".hidden", "password"));
+
+        assertEquals("password", start().getInstance(First.class).get());
+        final Map<String, Object> visible = application.getAll(First.class).get(0).properties();
+        assertEquals("shop.A stop change", visible.get("component.name") + " " + visible.get("x") + " " + visible.get("y"));
+        assertEquals(0, ((int[]) visible.get("none")).length);
+        assertFalse(visible.containsKey(".hidden"));
+    }
+
+    @Test
+    void nestedClassHasItsOwnGeneratedName() throws Exception {
+        source("A", "", "", "@Component public static class B implements First { public Object get() { return null; } }");
+        source("A_B", "@Component", "implements Second", "public Object get() { return null; }");
+        start();
+        assertEquals("shop.A$B", application.getAll(First.class).get(0).properties().get("component.name"));
+    }
+
     /** Each error is at the element that causes it, and all are reported together. */
     @Test
     void whatNeedsKarafDoesNotCompile() throws Exception {
@@ -195,6 +267,10 @@ public class ComponentProcessorTest {
         source("D", "@Component", "", "@Activate void begin(org.osgi.framework.BundleContext context) { }");
         source("E", "@Component(property = \"size:Integer=many\")", "", "");
         source("F", "@Component", "", "@Reference void add(First first, java.util.Map<String, Object> properties) { }");
+        source("G", "@Component", "", "@Reference(service = First.class) private org.osgi.framework.ServiceReference<First> first;");
+        source("H", "@Component", "", "@Reference(bind = \"use\") First first; void use(First f) { }");
+        source("I", "@Component", "", "@interface Config { Class<?> type() default Object.class; } @Activate void begin(Config c) { }");
+        source("J", "@Component", "", "void activate(org.osgi.framework.BundleContext context) { }");
 
         final List<String> errors = compile().stream().map(error -> Path.of(error.getSource().toUri()).getFileName() + " " + error.getMessage(null)).sorted().toList();
         assertEquals(List.of("A.java Not supported without Karaf: factory of @Component",
@@ -202,7 +278,11 @@ public class ComponentProcessorTest {
                 "C.java Not supported without Karaf: cardinality MULTIPLE of @Reference",
                 "D.java Not supported without Karaf: Parameter org.osgi.framework.BundleContext of @Activate",
                 "E.java Not supported without Karaf: Property of type Integer with the value many",
-                "F.java Not supported without Karaf: @Reference of a method that does not have exactly one parameter"), errors);
+                "F.java Not supported without Karaf: @Reference of a method that does not have exactly one parameter",
+                "G.java Not supported without Karaf: @Reference of type org.osgi.framework.ServiceReference for the service " + First.class.getCanonicalName(),
+                "H.java Not supported without Karaf: bind of @Reference",
+                "I.java Not supported without Karaf: type java.lang.Class<?> in a property type",
+                "J.java Not supported without Karaf: Parameter org.osgi.framework.BundleContext of @Activate"), errors);
     }
 
     @Test

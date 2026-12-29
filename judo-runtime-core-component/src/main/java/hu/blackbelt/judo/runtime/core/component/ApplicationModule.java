@@ -49,6 +49,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
+import java.util.regex.Pattern;
 
 /**
  * Binds an application without OSGi. Each jar names its generated modules in the manifest header {@value #GUICE_MODULES}.
@@ -61,6 +62,7 @@ public final class ApplicationModule extends AbstractModule {
 
     public static final String GUICE_MODULES = "Judo-Guice-Modules";
     private static final String MANIFEST = "META-INF/MANIFEST.MF";
+    private static final Pattern FILTER_ATTRIBUTE = Pattern.compile("\\(\\s*([^()&|!=<>~]+?)\\s*[<>~]?=");
     private static final Logger log = LoggerFactory.getLogger(ApplicationModule.class);
 
     /** A service of a component, with the properties of the component. */
@@ -147,10 +149,11 @@ public final class ApplicationModule extends AbstractModule {
         component.getProvided().forEach(type -> providers.computeIfAbsent(type, t -> new ArrayList<>()).add(component));
     }
 
-    /** There is one model and one service of each type, so a filter may only select this model. */
+    /** There is one model and one service of each type, so a filter may only select this model. Other attributes are never compared, not even in a negation. */
     private void checkFilter(final ApplicationComponent<?> component, final Use use) {
         try {
-            if (use.filter() != null && !FrameworkUtil.createFilter(use.filter()).match(platform)) {
+            if (use.filter() != null && (!FrameworkUtil.createFilter(use.filter()).match(platform)
+                    || !FILTER_ATTRIBUTE.matcher(use.filter()).results().allMatch(attribute -> platform.containsKey(attribute.group(1))))) {
                 throw new IllegalStateException("Without Karaf a filter can only select the model of the application: " + use.filter()
                         + " for " + use.type().getName() + " in " + component.getName());
             }
@@ -179,7 +182,7 @@ public final class ApplicationModule extends AbstractModule {
     /** All services of a type, also if there are several components that provide it. */
     public <T> List<Provided<T>> getAll(final Class<T> type) {
         return providers.getOrDefault(type, List.of()).stream()
-                .map(component -> new Provided<>(type.cast(component.getInstance()), component.properties())).toList();
+                .map(component -> new Provided<>(type.cast(component.getInstance()), component.publicProperties())).toList();
     }
 
     /**
@@ -238,7 +241,7 @@ public final class ApplicationModule extends AbstractModule {
         for (int i = active.size() - 1; i >= 0; i--) {
             try {
                 active.get(i).deactivate();
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | Error e) {
                 log.warn("Component {} failed to stop", active.get(i).getName(), e);
             }
         }

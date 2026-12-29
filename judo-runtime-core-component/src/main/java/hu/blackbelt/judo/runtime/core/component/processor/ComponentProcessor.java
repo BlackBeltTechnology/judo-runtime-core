@@ -35,18 +35,23 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
+import javax.lang.model.util.Types;
 import javax.tools.Diagnostic;
 import java.io.IOException;
 import java.io.Writer;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -66,7 +71,7 @@ public final class ComponentProcessor extends AbstractProcessor {
     static final String ANNOTATIONS = "org.osgi.service.component.annotations.";
     private static final String RUNTIME = "hu.blackbelt.judo.runtime.core.component.";
     private static final Set<String> COMPONENT_WITHOUT_INFLUENCE = Set.of("immediate", "xmlns");
-    private static final Set<String> REFERENCE_WITHOUT_INFLUENCE = Set.of("name", "policy", "policyOption", "unbind", "updated", "bind", "fieldOption", "field");
+    private static final Set<String> REFERENCE_WITHOUT_INFLUENCE = Set.of("name", "policy", "policyOption", "unbind", "updated", "fieldOption");
 
     /** The component is wrong. The others are still checked. */
     private static final class Unsupported extends RuntimeException {
@@ -120,13 +125,11 @@ public final class ComponentProcessor extends AbstractProcessor {
         String policy = "OPTIONAL";
         final Map<String, List<Object>> properties = new LinkedHashMap<>();
         final StringBuilder lifecycle = new StringBuilder();
-        for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
-            for (String event : List.of("Activate", "Deactivate")) {
-                if (annotation(method, event) != null) {
-                    lifecycle.append(lifecycle(method, event.toLowerCase(java.util.Locale.ROOT), properties));
-                }
-            }
-        }
+        // a later default value replaces an earlier one, in this order
+        lifecycle(type, "Activate", properties).ifPresent(lifecycle::append);
+        ElementFilter.methodsIn(type.getEnclosedElements()).stream().filter(method -> annotation(method, "Modified") != null)
+                .flatMap(method -> method.getParameters().stream()).forEach(parameter -> defaults(parameter, properties));
+        lifecycle(type, "Deactivate", properties).ifPresent(lifecycle::append);
         for (ExecutableElement constructor : ElementFilter.constructorsIn(type.getEnclosedElements())) {
             if (annotation(constructor, "Activate") != null) {
                 throw new Unsupported(constructor, "@Activate of a constructor");
@@ -159,20 +162,40 @@ public final class ComponentProcessor extends AbstractProcessor {
             declaration.append("        configuration(").append(literal(pid == null || pid.equals("$") ? name : pid)).append(", ").append(policy.equals("REQUIRE")).append(");\n");
         }
         services.forEach(service -> declaration.append("        provides(").append(erased(service)).append(".class);\n"));
-        for (Element member : type.getEnclosedElements()) {
-            if (annotation(member, "Reference") != null) {
-                reference(type, member, declaration, connect);
-            }
-        }
-        final String packageName = processingEnv.getElementUtils().getPackageOf(type).getQualifiedName().toString();
-        final String generatedName = (packageName.isEmpty() ? "" : packageName + ".") + implementation.substring(packageName.isEmpty() ? 0 : packageName.length() + 1).replace('.', '_') + "_Component";
+        type.getEnclosedElements().stream().filter(member -> annotation(member, "Reference") != null).sorted(Comparator.comparing(ComponentProcessor::referenceName))
+                .forEach(member -> reference(type, member, declaration, connect));
+        final String generatedName = processingEnv.getElementUtils().getBinaryName(type) + "_Component";
         write(generatedName, "/** Generated from the OSGi annotations of {@link " + implementation + "}. */\n@SuppressWarnings({\"unchecked\", \"rawtypes\", \"deprecation\"})\n"
                 + "public final class " + simple(generatedName) + " extends " + RUNTIME + "ApplicationComponent<" + implementation + "> {\n\n"
                 + "    public " + simple(generatedName) + "() {\n        super(" + literal(name) + ");\n" + declaration + "    }\n\n"
-                + "    @Override\n    protected " + implementation + " create() {\n        return new " + implementation + "();\n    }\n"
-                + (connect.isEmpty() ? "" : "\n    @Override\n    protected void connect(final " + implementation + " component, final Services services) {\n" + connect + "    }\n")
+                + "    @Override\n    protected " + implementation + " create() throws Exception {\n        return new " + implementation + "();\n    }\n"
+                + (connect.isEmpty() ? "" : "\n    @Override\n    protected void connect(final " + implementation + " component, final Services services) throws Exception {\n" + connect + "    }\n")
                 + lifecycle.toString().replace("$TYPE$", implementation) + "}\n", type);
         return generatedName;
+    }
+
+    /** The annotated method, or as on Karaf the method that has the name of the event, also if a base class declares it. */
+    private Optional<String> lifecycle(final TypeElement type, final String annotation, final Map<String, List<Object>> properties) {
+        final String event = annotation.toLowerCase(Locale.ROOT);
+        List<ExecutableElement> methods = ElementFilter.methodsIn(type.getEnclosedElements()).stream().filter(method -> annotation(method, annotation) != null).toList();
+        if (methods.isEmpty()) {
+            methods = ElementFilter.methodsIn(processingEnv.getElementUtils().getAllMembers(type)).stream()
+                    .filter(method -> method.getSimpleName().contentEquals(event) && method.getParameters().stream().allMatch(this::isLifecycleParameter)).toList();
+        }
+        if (methods.size() > 1) {
+            throw new Unsupported(methods.get(1), "several methods for @" + annotation);
+        }
+        return methods.stream().findFirst().map(method -> lifecycle(method, event, properties));
+    }
+
+    private boolean isLifecycleParameter(final VariableElement parameter) {
+        final String type = erased(parameter.asType());
+        return isAnnotationType(parameter) || type.startsWith("org.osgi.") || type.equals("java.util.Map") || type.equals("int") || type.equals("java.lang.Integer");
+    }
+
+    private boolean isAnnotationType(final VariableElement parameter) {
+        final Element type = processingEnv.getTypeUtils().asElement(parameter.asType());
+        return type != null && type.getKind() == ElementKind.ANNOTATION_TYPE;
     }
 
     private String lifecycle(final ExecutableElement method, final String event, final Map<String, List<Object>> properties) {
@@ -180,9 +203,8 @@ public final class ComponentProcessor extends AbstractProcessor {
         final List<String> arguments = new ArrayList<>();
         for (VariableElement parameter : method.getParameters()) {
             final String type = erased(parameter.asType());
-            final Element element = processingEnv.getTypeUtils().asElement(parameter.asType());
-            if (element != null && element.getKind() == ElementKind.ANNOTATION_TYPE) {
-                defaults((TypeElement) element, properties);
+            if (isAnnotationType(parameter)) {
+                defaults(parameter, properties);
                 arguments.add("properties(" + type + ".class)");
             } else if (type.equals("java.util.Map")) {
                 arguments.add("(java.util.Map) properties()");
@@ -197,23 +219,41 @@ public final class ComponentProcessor extends AbstractProcessor {
     }
 
     /** The default values of an annotation type are properties of the component. */
-    private void defaults(final TypeElement type, final Map<String, List<Object>> properties) {
+    private void defaults(final VariableElement parameter, final Map<String, List<Object>> properties) {
+        if (!isAnnotationType(parameter)) {
+            return;
+        }
+        final Element type = processingEnv.getTypeUtils().asElement(parameter.asType());
         for (Element member : type.getEnclosedElements()) {
             if (member.getSimpleName().contentEquals("PREFIX_") || member.getSimpleName().contentEquals("value")) {
                 throw new Unsupported(member, member.getSimpleName() + " of a property type");
             }
         }
         for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+            final TypeMirror element = element(method.getReturnType());
+            if (element.getKind() == TypeKind.CHAR || !element.getKind().isPrimitive() && !isText(element)) {
+                throw new Unsupported(method, "type " + element + " in a property type");
+            }
             if (method.getDefaultValue() != null) {
                 final Object value = method.getDefaultValue().getValue();
                 final List<Object> values = new ArrayList<>(list(value).stream()
-                        .map(v -> v instanceof VariableElement constant ? constant.getSimpleName().toString() : v instanceof TypeMirror t ? erased(t) : v).toList());
+                        .map(v -> v instanceof VariableElement constant ? constant.getSimpleName().toString() : v).toList());
                 if (value instanceof List<?>) {
-                    values.add(0, method.getReturnType());
+                    values.add(0, element);
                 }
                 properties.put(PropertyType.propertyName(method.getSimpleName().toString()), values);
             }
         }
+    }
+
+    private static TypeMirror element(final TypeMirror type) {
+        return type instanceof ArrayType array ? array.getComponentType() : type;
+    }
+
+    /** The value of an enum is its name. */
+    private boolean isText(final TypeMirror type) {
+        final Element element = processingEnv.getTypeUtils().asElement(type);
+        return element != null && (element.getKind() == ElementKind.ENUM || ((TypeElement) element).getQualifiedName().contentEquals("java.lang.String"));
     }
 
     /** {@code name=value} or {@code name:Type=value}. A name that is repeated is a list. */
@@ -250,14 +290,26 @@ public final class ComponentProcessor extends AbstractProcessor {
 
     /** Several values are a String[] or an array of a primitive type, as on Karaf. */
     private String value(final List<Object> values) {
-        final boolean typed = !values.isEmpty() && values.get(0) instanceof TypeMirror;
-        final List<Object> elements = typed ? values.subList(1, values.size()) : values;
-        if (!typed && elements.size() == 1) {
-            return literal(elements.get(0));
+        if (values.get(0) instanceof TypeMirror type) {
+            return array(isText(type) ? "String" : type.toString(), values.subList(1, values.size()));
         }
-        final String type = elements.isEmpty() || elements.get(0) instanceof String ? "String"
-                : processingEnv.getTypeUtils().unboxedType(processingEnv.getElementUtils().getTypeElement(elements.get(0).getClass().getName()).asType()).toString();
+        if (values.size() == 1) {
+            return literal(values.get(0));
+        }
+        final Object first = values.get(0);
+        return array(first instanceof String ? "String"
+                : processingEnv.getTypeUtils().unboxedType(processingEnv.getElementUtils().getTypeElement(first.getClass().getName()).asType()).toString(), values);
+    }
+
+    private String array(final String type, final List<Object> elements) {
         return "new " + type + "[]{" + elements.stream().map(this::literal).collect(Collectors.joining(", ")) + "}";
+    }
+
+    /** Karaf connects the references in the order of their names. */
+    private static String referenceName(final Element member) {
+        final AnnotationValue name = values(annotation(member, "Reference")).get("name");
+        final String own = member.getSimpleName().toString();
+        return name != null ? name.getValue().toString() : member instanceof ExecutableElement ? own.replaceFirst("^(bind|set|add)(?=.)", "") : own;
     }
 
     private void reference(final TypeElement type, final Element member, final StringBuilder declaration, final StringBuilder connect) {
@@ -275,13 +327,14 @@ public final class ComponentProcessor extends AbstractProcessor {
             }
             declared = member.asType();
         }
-        String service = erased(declared);
+        final Types types = processingEnv.getTypeUtils();
+        TypeMirror selected = declared;
         String filter = null;
         boolean optional = false;
         for (Map.Entry<String, AnnotationValue> attribute : reference.entrySet()) {
             final Object value = attribute.getValue().getValue();
             switch (attribute.getKey()) {
-                case "service" -> service = erased((TypeMirror) value);
+                case "service" -> selected = (TypeMirror) value;
                 case "target" -> filter = value.toString().isEmpty() ? null : value.toString();
                 case "cardinality" -> {
                     if (!Set.of("OPTIONAL", "MANDATORY").contains(value.toString())) {
@@ -298,6 +351,10 @@ public final class ComponentProcessor extends AbstractProcessor {
         }
         if (declared.getKind() == TypeKind.ERROR) {
             throw new Unsupported(null, "Unknown type " + declared + " of " + type.getQualifiedName() + "." + member.getSimpleName());
+        }
+        final String service = erased(selected);
+        if (!types.isAssignable(types.erasure(selected), types.erasure(declared))) {
+            throw new Unsupported(member, "@Reference of type " + erased(declared) + " for the service " + service);
         }
         if (declared.getKind() != TypeKind.DECLARED || service.startsWith("java.util.") && !service.startsWith("java.util.function.") || service.startsWith("org.osgi.framework.Service")
                 || service.equals("org.osgi.service.component.ComponentServiceObjects")) {
