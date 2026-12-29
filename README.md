@@ -92,7 +92,7 @@ sequenceDiagram
 |----------|------------|---------|
 | JVM | Java | 21 (LTS) |
 | Build | Maven | 3.8.3+ |
-| Code Generation | Lombok | 1.18.38 |
+| Code Generation | Lombok | 1.18.48 |
 | DI (primary) | Google Guice | 5.1.0 |
 | DI (alternative) | Spring Boot | 3.5.0 |
 | REST | Apache CXF | 3.6.2 |
@@ -105,8 +105,8 @@ sequenceDiagram
 | Auth | Keycloak | 17.0.1 |
 | Parser | ANTLR | 4.5.1-1 |
 | Testing | JUnit 5 | 5.13.4 |
-| Mocking | Mockito | 5.17.0 |
-| Integration Tests | TestContainers | 1.21.1 |
+| Mocking | Mockito | 5.25.0 |
+| Integration Tests | TestContainers | 1.21.4 |
 
 ## Build
 
