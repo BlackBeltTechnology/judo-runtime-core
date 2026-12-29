@@ -222,7 +222,7 @@ The dispatcher manages transactions via Spring's `PlatformTransactionManager`:
    <logger name="hu.blackbelt.judo.runtime.core.dispatcher" level="DEBUG"/>
    ```
 
-2. **Check interceptor order**: Interceptors run in registration order
+2. **Check interceptor order**: Interceptors run in registration order, each one gets the value that the previous one returned
 
 3. **Thread context issues**: Use `ThreadContext` to access current context
 
