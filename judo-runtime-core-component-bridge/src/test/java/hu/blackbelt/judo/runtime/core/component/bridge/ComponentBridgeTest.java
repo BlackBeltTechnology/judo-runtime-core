@@ -40,6 +40,7 @@ import java.util.Hashtable;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -426,6 +427,40 @@ class ComponentBridgeTest {
         assertEquals("Property retries has to be of type int, but it is 'many'", e.getCause().getMessage());
     }
 
+    /** Generated components of operations that have a script instead of a Java implementation. */
+    @Test
+    void optionalComponentWithoutItsServiceIsLeftOut() throws Exception {
+        component("a", Base.class, "<property name='operation.name' value='x'/>" + reference("greeter", "field='field' target='(component.name=nobody)'"));
+        component("b", Base.class, "<property name='operation.name' value='y'/>" + provide() + reference("greeter", "field='field' target='(component.name=c)'"));
+        component("c", Base.class, provide());
+
+        start(properties -> properties.containsKey("operation.name"));
+
+        assertEquals(List.of("start c", "start b with c"), EVENTS);
+    }
+
+    /** The descriptor of the publisher does not name the service that it registers when it starts. */
+    @Test
+    void optionalComponentIsNotLeftOutBeforeAllOthersHaveStarted() throws Exception {
+        component("a", Base.class, "<property name='operation.name' value='x'/>" + provide()
+                + "<reference name='published' interface='" + Supplier.class.getName() + "'/>");
+        component("b", Publisher.class, "<property name='operation' value='y'/>" + reference("greeter", "cardinality='0..1'"));
+
+        start(properties -> properties.containsKey("operation.name"));
+
+        assertEquals("a", greet("(component.name=a)"));
+    }
+
+    @Test
+    void componentThatNeedsALeftOutComponentIsAnError() throws Exception {
+        component("a", Base.class, "<property name='operation.name' value='x'/>" + provide() + reference("greeter", "field='field' target='(component.name=nobody)'"));
+        component("b", Base.class, reference("greeter", "field='field' target='(component.name=a)'"));
+
+        final IllegalStateException e = assertThrows(IllegalStateException.class, () -> start(properties -> properties.containsKey("operation.name")));
+
+        assertTrue(e.getMessage().endsWith("\n  b needs " + Greeter.class.getName() + " (component.name=a)"), e.getMessage());
+    }
+
     @Test
     void propertyNamesOfTypes() {
         assertEquals(List.of("scheduler.expression", "a_b", "int", "a$b", "simple"),
@@ -492,10 +527,14 @@ class ComponentBridgeTest {
     }
 
     private void start() throws IOException {
+        start(properties -> false);
+    }
+
+    private void start(final Predicate<Map<String, Object>> optional) throws IOException {
         write();
         final URLClassLoader loader = new URLClassLoader(new URL[]{directory.toUri().toURL()}, getClass().getClassLoader());
         bridge = new ComponentBridge(registry, configurations);
         bridge.scan(loader, manifest -> manifest.getPath().startsWith(directory.toString()));
-        bridge.start();
+        bridge.start(optional);
     }
 }

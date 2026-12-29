@@ -164,6 +164,16 @@ public final class ComponentBridge {
      * @throws IllegalStateException if a component fails or a mandatory reference cannot be resolved
      */
     public void start() {
+        start(properties -> false);
+    }
+
+    /**
+     * As {@link #start()}, but some components may stay out if a service they need is missing. Karaf leaves out every such
+     * component without a message.
+     *
+     * @param optional selects these components by the properties in their descriptor
+     */
+    public void start(final Predicate<Map<String, Object>> optional) {
         final long begin = System.nanoTime();
         configurations.keySet().stream().filter(pid -> !usedConfigurations.contains(pid)).sorted()
                 .forEach(pid -> log.warn("No component uses the configuration {}", pid));
@@ -178,7 +188,12 @@ public final class ComponentBridge {
                         progress = true;
                     }
                 }
-                if (!progress) {
+                if (progress) {
+                    continue;
+                }
+                // a component can register services that its descriptor does not name, so leaving one out is the last resort
+                final boolean startable = open.keySet().stream().anyMatch(component -> missing(component).isEmpty());
+                if (startable || !leaveOut(open, optional)) {
                     start(nextOfCycle(open), open);
                 }
             }
@@ -188,6 +203,22 @@ public final class ComponentBridge {
             throw e;
         }
         log.info("{} components started in {} ms", started.size(), (System.nanoTime() - begin) / 1_000_000);
+    }
+
+    /** @return true if there was a component that is optional and can never start */
+    private boolean leaveOut(final Map<Component, Set<Component>> open, final Predicate<Map<String, Object>> optional) {
+        final List<Component> hopeless = open.keySet().stream()
+                .filter(component -> optional.test(component.getDescriptor().properties()))
+                .filter(component -> missing(component).stream().anyMatch(reference -> !isExpected(reference, component, open))).toList();
+        hopeless.forEach(component -> log.debug("Component {} is left out, it needs {}", component.getName(),
+                missing(component).stream().map(Reference::type).toList()));
+        return open.keySet().removeAll(hopeless);
+    }
+
+    /** One of the components that have not started yet can provide the service. */
+    private static boolean isExpected(final Reference reference, final Component component, final Map<Component, Set<Component>> open) {
+        return open.keySet().stream().anyMatch(provider -> provider != component
+                && provider.getDescriptor().interfaces().contains(reference.type()) && canProvide(provider, reference));
     }
 
     /** Stops the components in the reverse order of the start. */
@@ -263,8 +294,7 @@ public final class ComponentBridge {
                                 && canProvide(provider.with(Map.of(Constants.SERVICE_PID, provider.configurationPid())), reference))
                         .map(provider -> " (" + provider.name() + " has no configuration " + provider.configurationPid() + ")").collect(Collectors.joining());
                 all.add(line);
-                if (open.keySet().stream().noneMatch(provider -> provider != component && provider.getDescriptor().interfaces().contains(reference.type())
-                        && canProvide(provider, reference))) {
+                if (!isExpected(reference, component, open)) {
                     causes.add(line);
                 }
             }
