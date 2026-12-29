@@ -1,0 +1,258 @@
+package hu.blackbelt.judo.runtime.core.component;
+
+/*-
+ * #%L
+ * JUDO Runtime Core :: Parent
+ * %%
+ * Copyright (C) 2018 - 2022 BlackBelt Technology
+ * %%
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * http://www.eclipse.org/legal/epl-2.0.
+ *
+ * This Source Code may also be made available under the following Secondary
+ * Licenses when the conditions for such availability set forth in the Eclipse
+ * Public License, v. 2.0 are satisfied: GNU General Public License, version 2
+ * with the GNU Classpath Exception which is
+ * available at https://www.gnu.org/software/classpath/license.html.
+ *
+ * SPDX-License-Identifier: EPL-2.0 OR GPL-2.0 WITH Classpath-exception-2.0
+ * #L%
+ */
+
+import com.google.inject.Guice;
+import com.google.inject.Injector;
+import com.google.inject.Module;
+import hu.blackbelt.judo.runtime.core.component.processor.ComponentProcessor;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * JNG-6510: classes with OSGi annotations are compiled with the processor and run without OSGi.
+ */
+public class ComponentProcessorTest {
+
+    public static final List<String> EVENTS = new ArrayList<>();
+
+    /** The generated components of the examples use and provide these. */
+    public interface First extends Supplier<Object> {
+    }
+
+    public interface Second extends Supplier<Object> {
+    }
+
+    @TempDir
+    Path directory;
+
+    private final Map<String, Map<String, Object>> configurations = new HashMap<>();
+    private final List<Path> sources = new ArrayList<>();
+    private ApplicationModule application;
+
+    @BeforeEach
+    void init() {
+        EVENTS.clear();
+    }
+
+    @Test
+    void usedComponentsStartFirstAndStopLast() throws Exception {
+        source("A", "@Component", "implements First", "@Reference Second second;" + event("A") + "public Object get() { return second; }");
+        source("B", "@Component", "implements Second", event("B") + "public Object get() { return this; }");
+
+        final Injector injector = start();
+        assertSame(injector.getInstance(Second.class), injector.getInstance(First.class).get());
+        application.stop();
+        assertEquals(List.of("start B", "start A", "stop A", "stop B"), EVENTS);
+    }
+
+    /** With static references Karaf never starts such components. */
+    @Test
+    void componentsMayNeedEachOther() throws Exception {
+        source("A", "@Component", "implements First", "private Second second; @Reference public void setSecond(Second s) { second = s; }" + event("A") + "public Object get() { return second; }");
+        source("B", "@Component", "implements Second", "@Reference private First first;" + event("B") + "public Object get() { return first; }");
+
+        final Injector injector = start();
+        assertSame(injector.getInstance(First.class), injector.getInstance(First.class).<Second>get() instanceof Second second ? second.get() : null);
+        assertEquals(List.of("start B", "start A"), EVENTS);
+    }
+
+    @Test
+    void optionalReference() throws Exception {
+        final String optional = "@Reference(cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC, policyOption = ReferencePolicyOption.GREEDY) volatile Second second;";
+        source("A", "@Component", "implements First", optional + "public Object get() { return second; }");
+        assertEquals(null, start().getInstance(First.class).get());
+
+        source("B", "@Component", "implements Second", "public Object get() { return this; }");
+        assertTrue(start().getInstance(First.class).get() instanceof Second);
+
+        source("C", "@Component", "implements Second", "public Object get() { return this; }");
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertEquals("Components with missing services: 1\n  shop.A needs " + Second.class.getName() + ", but there are several: [shop.B, shop.C]", e.getMessage());
+    }
+
+    @Test
+    void everyMissingServiceIsReportedBeforeTheStart() throws Exception {
+        source("A", "@Component(service = {})", "implements First", "@Reference Second second;" + event("A") + "public Object get() { return null; }");
+        source("B", "@Component(service = {})", "implements Second", "@Reference First first;" + event("B") + "public Object get() { return null; }");
+
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertEquals("Components with missing services: 2\n  shop.A needs " + Second.class.getName() + "\n  shop.B needs " + First.class.getName(), e.getMessage());
+        assertTrue(EVENTS.isEmpty());
+    }
+
+    @Test
+    void failingComponentStopsTheOthers() throws Exception {
+        source("A", "@Component", "implements First", event("A") + "public Object get() { return null; }");
+        source("B", "@Component", "", "@Reference First first; @Activate void begin() throws Exception { throw new Exception(\"no luck\"); }");
+
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertEquals("Component shop.B cannot start", e.getMessage());
+        assertEquals("no luck", e.getCause().getMessage());
+        assertEquals(List.of("start A", "stop A"), EVENTS);
+    }
+
+    @Test
+    void propertiesOfAllServicesOfAType() throws Exception {
+        source("A", "@Component(name = \"red\", property = {\"judo.model.name=shop\", \"size:Integer=3\", \"tags=x\", \"tags=y=z\", \"numbers:Long=1\", \"numbers:Long=2\"})",
+                "implements First", "public Object get() { return null; }");
+        source("B", "@Component", "implements First", "public Object get() { return null; }");
+
+        start();
+        final Map<String, Object> red = application.getAll(First.class).get(0).properties();
+        assertEquals(List.of("red", "shop.B"), application.getAll(First.class).stream().map(service -> service.properties().get("component.name")).sorted().toList());
+        assertEquals(3, red.get("size"));
+        assertEquals("[x, y=z]", Arrays.toString((String[]) red.get("tags")));
+        assertEquals("[1, 2]", Arrays.toString((long[]) red.get("numbers")));
+    }
+
+    @Test
+    void configuration() throws Exception {
+        source("A", "@Component(configurationPid = \"colors\", configurationPolicy = ConfigurationPolicy.REQUIRE)", "implements First",
+                "@interface Config { String base_url() default \"none\"; int retries() default 5; String[] admins() default {}; boolean enabled(); }"
+                        + "Object seen; @Activate void begin(Config c, java.util.Map<String, Object> all, org.osgi.service.component.ComponentContext context) {"
+                        + "seen = c.base_url() + ' ' + c.retries() + ' ' + java.util.List.of(c.admins()) + ' ' + c.enabled() + ' ' + all.get(\"color\") + ' ' + context.getProperties().get(\"service.pid\"); }"
+                        + "public Object get() { return seen; }");
+        start();
+        assertTrue(application.getAll(First.class).isEmpty());
+
+        configurations.put("colors", Map.of("color", "red", "retries", "7", "admins", "x"));
+        assertEquals("none 7 [x] false red colors", start().getInstance(First.class).get());
+
+        configurations.put("colors", Map.of("retries", "many"));
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertEquals("Component shop.A cannot start", e.getMessage());
+        assertEquals("Property retries has to be of type int, but it is 'many'", e.getCause().getMessage());
+    }
+
+    @Test
+    void missingConfigurationIsNamedIfItsServiceIsNeeded() throws Exception {
+        source("A", "@Component(configurationPolicy = ConfigurationPolicy.REQUIRE)", "implements First", "public Object get() { return null; }");
+        source("B", "@Component", "", "@Reference First first;");
+
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertTrue(e.getMessage().endsWith("(shop.A has no configuration shop.A)"), e.getMessage());
+    }
+
+    @Test
+    void filterMayOnlySelectTheModel() throws Exception {
+        source("A", "@Component", "implements First", "public Object get() { return null; }");
+        source("B", "@Component", "", "@Reference(target = \"(&(judo.model.name=shop)(type=composite))\") First first;");
+        start();
+
+        source("C", "@Component", "", "@Reference(target = \"(color=red)\") First first;");
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertTrue(e.getMessage().startsWith("Without Karaf a filter can only select the model of the application: (color=red)"), e.getMessage());
+    }
+
+    /** Each error is at the element that causes it, and all are reported together. */
+    @Test
+    void whatNeedsKarafDoesNotCompile() throws Exception {
+        source("A", "@Component(factory = \"f\")", "", "");
+        source("B", "@Component", "", "@Reference java.util.List<First> all;");
+        source("C", "@Component", "", "@Reference(cardinality = ReferenceCardinality.MULTIPLE) void add(First first) { }");
+        source("D", "@Component", "", "@Activate void begin(org.osgi.framework.BundleContext context) { }");
+        source("E", "@Component(property = \"size:Integer=many\")", "", "");
+        source("F", "@Component", "", "@Reference void add(First first, java.util.Map<String, Object> properties) { }");
+
+        final List<String> errors = compile().stream().map(error -> Path.of(error.getSource().toUri()).getFileName() + " " + error.getMessage(null)).sorted().toList();
+        assertEquals(List.of("A.java Not supported without Karaf: factory of @Component",
+                "B.java Not supported without Karaf: @Reference of type java.util.List",
+                "C.java Not supported without Karaf: cardinality MULTIPLE of @Reference",
+                "D.java Not supported without Karaf: Parameter org.osgi.framework.BundleContext of @Activate",
+                "E.java Not supported without Karaf: Property of type Integer with the value many",
+                "F.java Not supported without Karaf: @Reference of a method that does not have exactly one parameter"), errors);
+    }
+
+    @Test
+    void jarThatIsOnlyBuiltForKaraf() throws Exception {
+        Files.createDirectories(directory.resolve("META-INF"));
+        Files.writeString(directory.resolve("META-INF/MANIFEST.MF"), "Manifest-Version: 1.0\nService-Component: OSGI-INF/a.xml\n");
+        final ApplicationModule module = new ApplicationModule("shop", Map.of());
+        final URLClassLoader loader = new URLClassLoader(new URL[]{directory.toUri().toURL()}, null);
+
+        final IllegalStateException e = assertThrows(IllegalStateException.class, () -> module.scan(loader, manifest -> true));
+        assertTrue(e.getMessage().startsWith("Jars that are only built for Karaf, without Judo-Guice-Modules: 1\n"), e.getMessage());
+    }
+
+    private static String event(final String name) {
+        final String add = ComponentProcessorTest.class.getName() + ".EVENTS.add(\"%s " + name + "\");";
+        return "@Activate void begin() { " + add.formatted("start") + " } @Deactivate void end() { " + add.formatted("stop") + " }";
+    }
+
+    private void source(final String name, final String component, final String implement, final String body) throws Exception {
+        final Path file = Files.createDirectories(directory.resolve("source")).resolve(name + ".java");
+        Files.writeString(file, "package shop; import org.osgi.service.component.annotations.*; import " + ComponentProcessorTest.class.getName() + ".*;\n"
+                + component + "\npublic class " + name + " " + implement + " { " + body + " }");
+        sources.add(file);
+    }
+
+    private List<Diagnostic<? extends JavaFileObject>> compile() throws Exception {
+        final Path classes = Files.createTempDirectory(directory, "classes");
+        final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        final DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+        try (StandardJavaFileManager files = compiler.getStandardFileManager(null, null, null)) {
+            final JavaCompiler.CompilationTask task = compiler.getTask(null, files, diagnostics,
+                    List.of("-d", classes.toString(), "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")), "-Ajudo.component.module=shop.ShopModule"),
+                    null, files.getJavaFileObjectsFromPaths(sources));
+            task.setProcessors(List.of(new ComponentProcessor()));
+            task.call();
+        }
+        Files.createDirectories(classes.resolve("META-INF"));
+        Files.writeString(classes.resolve("META-INF/MANIFEST.MF"), "Manifest-Version: 1.0\nJudo-Guice-Modules: shop.ShopModule\nService-Component: OSGI-INF/unused.xml\n");
+        application = new ApplicationModule("shop", configurations);
+        final List<Diagnostic<? extends JavaFileObject>> errors = diagnostics.getDiagnostics().stream().filter(d -> d.getKind() == Diagnostic.Kind.ERROR).toList();
+        if (errors.isEmpty()) {
+            application.scan(new URLClassLoader(new URL[]{classes.toUri().toURL()}, getClass().getClassLoader()), manifest -> manifest.getPath().startsWith(classes.toString()));
+        }
+        return errors;
+    }
+
+    private Injector start() throws Exception {
+        assertEquals(List.of(), compile());
+        final Injector injector = Guice.createInjector((Module) application);
+        application.start(injector);
+        return injector;
+    }
+}

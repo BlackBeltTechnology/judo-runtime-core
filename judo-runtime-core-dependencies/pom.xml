@@ -330,7 +330,7 @@
 
             <dependency>
                 <groupId>hu.blackbelt.judo.runtime</groupId>
-                <artifactId>judo-runtime-core-component-bridge</artifactId>
+                <artifactId>judo-runtime-core-component</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
