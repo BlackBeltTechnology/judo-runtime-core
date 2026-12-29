@@ -188,7 +188,12 @@ public final class ComponentBridge {
                         progress = true;
                     }
                 }
-                if (!progress && !leaveOut(open, optional)) {
+                if (progress) {
+                    continue;
+                }
+                // a component can register services that its descriptor does not name, so leaving one out is the last resort
+                final boolean startable = open.keySet().stream().anyMatch(component -> missing(component).isEmpty());
+                if (startable || !leaveOut(open, optional)) {
                     start(nextOfCycle(open), open);
                 }
             }

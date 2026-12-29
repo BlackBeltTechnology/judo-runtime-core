@@ -439,6 +439,18 @@ class ComponentBridgeTest {
         assertEquals(List.of("start c", "start b with c"), EVENTS);
     }
 
+    /** The descriptor of the publisher does not name the service that it registers when it starts. */
+    @Test
+    void optionalComponentIsNotLeftOutBeforeAllOthersHaveStarted() throws Exception {
+        component("a", Base.class, "<property name='operation.name' value='x'/>" + provide()
+                + "<reference name='published' interface='" + Supplier.class.getName() + "'/>");
+        component("b", Publisher.class, "<property name='operation' value='y'/>" + reference("greeter", "cardinality='0..1'"));
+
+        start(properties -> properties.containsKey("operation.name"));
+
+        assertEquals("a", greet("(component.name=a)"));
+    }
+
     @Test
     void componentThatNeedsALeftOutComponentIsAnError() throws Exception {
         component("a", Base.class, "<property name='operation.name' value='x'/>" + provide() + reference("greeter", "field='field' target='(component.name=nobody)'"));
