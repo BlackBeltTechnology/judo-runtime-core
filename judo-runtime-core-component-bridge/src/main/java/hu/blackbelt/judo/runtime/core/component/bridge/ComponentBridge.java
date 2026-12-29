@@ -22,6 +22,7 @@ package hu.blackbelt.judo.runtime.core.component.bridge;
 
 import hu.blackbelt.judo.runtime.core.component.bridge.ComponentDescriptor.Reference;
 import hu.blackbelt.judo.runtime.core.component.bridge.ServiceRegistry.Service;
+import org.osgi.framework.Constants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,6 +31,8 @@ import java.io.InputStream;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Hashtable;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -39,6 +42,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.jar.Manifest;
+import java.util.stream.Collectors;
 
 /**
  * Runs the Declarative Services components of an application without OSGi, from the descriptors that Karaf uses too.
@@ -55,10 +59,18 @@ public final class ComponentBridge {
     private final ServiceRegistry registry;
     private final List<Component> components = new ArrayList<>();
     private final List<Component> started = new CopyOnWriteArrayList<>();
+    private final Map<String, Map<String, Object>> configurations;
+    private final Set<String> usedConfigurations = new HashSet<>();
+    private final List<ComponentDescriptor> withoutConfiguration = new ArrayList<>();
 
-    /** @param registry contains the services of the platform that the components use */
-    public ComponentBridge(final ServiceRegistry registry) {
+    /**
+     * @param registry       contains the services of the platform that the components use
+     * @param configurations properties by configuration name (PID): on Karaf the files {@code etc/<name>.cfg}. The name is the
+     *                       {@code configurationPid} of the component, or the name of the component.
+     */
+    public ComponentBridge(final ServiceRegistry registry, final Map<String, Map<String, Object>> configurations) {
         this.registry = registry;
+        this.configurations = Map.copyOf(configurations);
         registry.addListener(new ServiceRegistry.Listener() {
             @Override
             public void added(final Service service) {
@@ -73,10 +85,11 @@ public final class ComponentBridge {
     }
 
     /**
-     * Reads the descriptors that the {@code Service-Component} header of the jars names.
+     * Reads the descriptors that the {@code Service-Component} header of the jars names. A component that requires a
+     * configuration and does not have one is left out, as on Karaf: applications choose between components this way.
      *
      * @param manifests selects the jars by the URL of their manifest
-     * @return number of components
+     * @return number of components that will start
      * @throws IllegalStateException if a component cannot run in the bridge; the message lists all of them
      */
     public int scan(final ClassLoader loader, final Predicate<URL> manifests) throws IOException {
@@ -86,7 +99,10 @@ public final class ComponentBridge {
             if (manifests.test(manifest)) {
                 for (URL descriptor : descriptors(manifest)) {
                     try {
-                        found.add(new Component(ComponentDescriptor.read(descriptor), loader, registry));
+                        final ComponentDescriptor read = configure(ComponentDescriptor.read(descriptor));
+                        if (read != null) {
+                            found.add(new Component(read, loader, registry));
+                        }
                     } catch (RuntimeException e) {
                         problems.add(e);
                     }
@@ -101,6 +117,26 @@ public final class ComponentBridge {
         }
         components.addAll(found);
         return found.size();
+    }
+
+    private ComponentDescriptor configure(final ComponentDescriptor descriptor) {
+        final String pid = descriptor.configurationPid();
+        if (pid == null) {
+            return descriptor;
+        }
+        final Map<String, Object> configuration = configurations.get(pid);
+        if (configuration != null) {
+            usedConfigurations.add(pid);
+            final Map<String, Object> properties = new HashMap<>(configuration);
+            properties.put(Constants.SERVICE_PID, pid);
+            return descriptor.with(properties);
+        }
+        if (descriptor.configurationRequired()) {
+            withoutConfiguration.add(descriptor);
+            log.info("Component {} does not start: it has no configuration {}", descriptor.name(), pid);
+            return null;
+        }
+        return descriptor;
     }
 
     private static List<URL> descriptors(final URL manifest) throws IOException {
@@ -129,6 +165,8 @@ public final class ComponentBridge {
      */
     public void start() {
         final long begin = System.nanoTime();
+        configurations.keySet().stream().filter(pid -> !usedConfigurations.contains(pid)).sorted()
+                .forEach(pid -> log.warn("No component uses the configuration {}", pid));
         final Map<Component, Set<Component>> open = providersByComponent();
         try {
             while (!open.isEmpty()) {
@@ -176,8 +214,12 @@ public final class ComponentBridge {
     }
 
     private static boolean canProvide(final Component provider, final Reference reference) {
-        final Hashtable<String, Object> properties = new Hashtable<>(provider.getDescriptor().properties());
-        properties.put("component.name", provider.getName());
+        return canProvide(provider.getDescriptor(), reference);
+    }
+
+    private static boolean canProvide(final ComponentDescriptor provider, final Reference reference) {
+        final Hashtable<String, Object> properties = new Hashtable<>(provider.properties());
+        properties.put("component.name", provider.name());
         return reference.target() == null || ServiceRegistry.parse(reference.target()).match(properties);
     }
 
@@ -216,7 +258,10 @@ public final class ComponentBridge {
         final List<String> all = new ArrayList<>();
         for (Component component : open.keySet()) {
             for (Reference reference : missing(component)) {
-                final String line = "\n  " + component.getName() + " needs " + reference.type() + (reference.target() == null ? "" : " " + reference.target());
+                final String line = "\n  " + component.getName() + " needs " + reference.type() + (reference.target() == null ? "" : " " + reference.target())
+                        + withoutConfiguration.stream().filter(provider -> provider.interfaces().contains(reference.type())
+                                && canProvide(provider.with(Map.of(Constants.SERVICE_PID, provider.configurationPid())), reference))
+                        .map(provider -> " (" + provider.name() + " has no configuration " + provider.configurationPid() + ")").collect(Collectors.joining());
                 all.add(line);
                 if (open.keySet().stream().noneMatch(provider -> provider != component && provider.getDescriptor().interfaces().contains(reference.type())
                         && canProvide(provider, reference))) {

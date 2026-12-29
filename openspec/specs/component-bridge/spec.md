@@ -13,9 +13,27 @@ Runs the Declarative Services components of an application without OSGi, from th
 The bridge SHALL read the descriptors that the `Service-Component` header of the selected jars names. It SHALL reject every feature that it does not support or know, and SHALL report all affected components in one error before a component starts.
 
 #### Scenario: Unsupported feature
-- **GIVEN** two components, one with `configuration-policy="require"` and one with `cardinality="0..n"`
+- **GIVEN** two components, one with a component factory and one with `cardinality="0..n"`
 - **WHEN** the jar is scanned
 - **THEN** an exception SHALL name both descriptors and features, and no component SHALL start
+
+### Requirement: Configuration
+The bridge SHALL apply configurations by the `configuration-pid` of the component, or by its name if it does not declare one. The configuration SHALL override the properties of the descriptor.
+
+#### Scenario: Required configuration is missing
+- **GIVEN** a component with `configuration-policy="require"` and no configuration for it
+- **WHEN** the bridge starts
+- **THEN** the component SHALL NOT start, the other components SHALL start, and the log SHALL name the component and the configuration
+
+#### Scenario: Service of a component without configuration is needed
+- **GIVEN** the same component, and another one with a mandatory reference to its service
+- **WHEN** the bridge starts
+- **THEN** the start SHALL fail, and the message SHALL name the missing service and the missing configuration
+
+#### Scenario: Typed configuration
+- **GIVEN** an activation method with a component property type and a configuration with texts
+- **WHEN** the component starts
+- **THEN** the values SHALL be converted to the types of the component property type; a text that cannot be converted SHALL be an error that names the property
 
 ### Requirement: Order of the start
 A component SHALL start after the components that can provide a service for one of its references. Components SHALL stop in the reverse order.

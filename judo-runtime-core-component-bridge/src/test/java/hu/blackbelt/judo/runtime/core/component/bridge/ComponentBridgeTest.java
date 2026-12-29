@@ -33,12 +33,15 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Dictionary;
+import java.util.HashMap;
 import java.util.Hashtable;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -58,7 +61,8 @@ class ComponentBridgeTest {
 
     private final Map<String, String> descriptors = new LinkedHashMap<>();
     private final ServiceRegistry registry = new ServiceRegistry();
-    private final ComponentBridge bridge = new ComponentBridge(registry);
+    private final Map<String, Map<String, Object>> configurations = new HashMap<>();
+    private ComponentBridge bridge;
 
     @BeforeEach
     void init() {
@@ -122,6 +126,45 @@ class ComponentBridgeTest {
             registration.unregister();
             assertThrows(IllegalStateException.class, registration::unregister);
             EVENTS.add("unregistered");
+        }
+    }
+
+    public static class Configured {
+
+        public enum Mode { FAST, SAFE }
+
+        public @interface Config {
+            String base_url();
+            int retries();
+            boolean enabled();
+            long timeout();
+            Mode mode();
+            String[] admins();
+            double factor__x();
+            int[] ports();
+            String server$_$name();
+        }
+
+        void activate(final ComponentContext context, final Config config) {
+            EVENTS.add(String.join(" ", config.base_url(), "" + config.retries(), "" + config.enabled(), "" + config.timeout(), "" + config.mode(),
+                    List.of(config.admins()).toString(), "" + config.factor__x(),
+                    Arrays.toString(config.ports()), config.server$_$name(), (String) context.getProperties().get("service.pid")));
+        }
+    }
+
+    /** Its property would be "ranking", not "value". */
+    public static class SingleElement {
+
+        public @interface Ranking {
+            int value();
+        }
+
+        void activate(final Ranking ranking) {
+            EVENTS.add("start " + ranking.value());
+        }
+
+        void activate(final String unrelated) {
+            EVENTS.add(unrelated);
         }
     }
 
@@ -280,7 +323,7 @@ class ComponentBridgeTest {
     void everyComponentThatCannotRunIsReportedBeforeTheStart() throws Exception {
         component("ok", Base.class, "");
         descriptor("a", "<scr:component xmlns:scr='http://www.osgi.org/xmlns/scr/v1.3.0' name='a' factory='x'>" + implementation(Base.class) + "</scr:component>");
-        descriptor("b", "<scr:component xmlns:scr='http://www.osgi.org/xmlns/scr/v1.3.0' name='b' configuration-policy='require'>"
+        descriptor("b", "<scr:component xmlns:scr='http://www.osgi.org/xmlns/scr/v1.3.0' name='b' configuration-pid='one two'>"
                 + implementation(Base.class) + "</scr:component>");
         component("c", Base.class, reference("greeter", "bind='bind' cardinality='0..n'"));
         component("d", Base.class, reference("greeter", "bind='missing'"));
@@ -290,21 +333,114 @@ class ComponentBridgeTest {
         descriptor("h", "<scr:component xmlns:scr='http://www.osgi.org/xmlns/scr/v1.5.0' name='h'>" + implementation(Base.class) + "</scr:component>");
         descriptor("i", "<scr:component xmlns:scr='http://www.osgi.org/xmlns/scr/v1.3.0' name='i'><implementation class='missing.Type'/></scr:component>");
 
+        component("j", SingleElement.class, "");
+
         final String message = assertThrows(IllegalStateException.class, this::start).getMessage();
 
-        assertTrue(message.startsWith("9 components cannot run without Karaf:"), message);
-        for (String text : List.of("factory of <component>", "configuration-policy=\"require\" of <component>", "cardinality=\"0..n\" of <reference>",
+        assertTrue(message.startsWith("10 components cannot run without Karaf:"), message);
+        for (String text : List.of("factory of <component>", "several configurations: one two", "cardinality=\"0..n\" of <reference>",
                 "Base.missing with parameters that the component bridge supports in component d", "<properties>", "new-feature of <reference>",
-                "scope=\"prototype\" of <service>", "scr/v1.5.0", "missing.Type in component i")) {
+                "scope=\"prototype\" of <service>", "scr/v1.5.0", "missing.Type in component i",
+                "SingleElement.activate with parameters that the component bridge supports")) {
             assertTrue(message.contains(text), text + " in " + message);
         }
         assertEquals(List.of(), EVENTS);
+    }
+
+    /** Many components do not name their configuration, and use it only if it is there. */
+    @Test
+    void configurationByTheNameOfTheComponentOverridesTheDescriptor() throws Exception {
+        configurations.put("a", Map.of("operation", "configured"));
+        final List<Object> operations = new ArrayList<>();
+        registry.addListener(new ServiceRegistry.Listener() {
+            @Override
+            public void added(final ServiceRegistry.Service service) {
+                operations.add(service.getProperties().get("operation.name"));
+            }
+
+            @Override
+            public void removed(final ServiceRegistry.Service service) {
+            }
+        });
+        for (String name : List.of("a", "b")) {
+            component(name, Publisher.class, "<property name='operation' value='default'/>");
+        }
+
+        start();
+
+        assertEquals(List.of("configured", "default"), operations);
+    }
+
+    /** Applications choose their scheduler this way. */
+    @Test
+    void componentWithoutItsRequiredConfigurationDoesNotStart() throws Exception {
+        configurations.put("jobConfig", Map.of("scheduler.expression", "0 0 1 * * ?"));
+        configured("job", "require", "jobConfig", Base.class, provide());
+        configured("other", "require", "otherConfig", Base.class, provide());
+        configured("ignoring", "ignore", "jobConfig", Base.class, provide());
+
+        start();
+
+        assertEquals(List.of("start job", "start ignoring"), EVENTS);
+        assertEquals("job", greet("(scheduler.expression=*)"));
+        assertEquals("job", greet("(service.pid=jobConfig)"));
+        assertTrue(registry.find(Greeter.class.getName(), "(&(component.name=ignoring)(service.pid=*))").isEmpty());
+    }
+
+    @Test
+    void missingConfigurationIsNamedIfItsServiceIsNeeded() throws Exception {
+        configured("other", "require", "otherConfig", Base.class, provide());
+        component("a", Base.class, reference("greeter", "field='field' target='(service.pid=otherConfig)'"));
+
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+
+        assertTrue(e.getMessage().endsWith("a needs " + Greeter.class.getName() + " (service.pid=otherConfig) (other has no configuration otherConfig)"), e.getMessage());
+    }
+
+    @Test
+    void configurationOverridesTheFilterOfAReference() throws Exception {
+        registry.register(Greeter.class, () -> "first", Map.of("name", "first"));
+        registry.register(Greeter.class, () -> "second", Map.of("name", "second"));
+        configurations.put("a", Map.of("greeter.target", "(name=second)"));
+        component("a", Base.class, reference("greeter", "field='field' target='(name=first)'"));
+
+        start();
+
+        assertEquals(List.of("start a with second"), EVENTS);
+    }
+
+    @Test
+    void typedConfiguration() throws Exception {
+        configurations.put("a", Map.of("base.url", "http://a", "retries", "3", "enabled", "true", "timeout", 5, "mode", "SAFE",
+                "admins", List.of("x", "y"), "factor_x", "1.5", "ports", new int[]{1, 2}, "server-name", "s"));
+        configurations.put("b", Map.of("retries", "many"));
+        component("a", Configured.class, "<property name='retries' type='Integer' value='1'/><property name='base.url' value='default'/>");
+        component("c", Configured.class, "<property name='retries' type='Integer' value='1'/><property name='base.url' value='default'/><property name='admins' value='z'/>");
+
+        start();
+        assertEquals(List.of("http://a 3 true 5 SAFE [x, y] 1.5 [1, 2] s a", "default 1 false 0 null [z] 0.0 [] null null"), EVENTS);
+
+        bridge.stop();
+        component("b", Configured.class, "");
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertEquals("Property retries has to be of type int, but it is 'many'", e.getCause().getMessage());
+    }
+
+    @Test
+    void propertyNamesOfTypes() {
+        assertEquals(List.of("scheduler.expression", "a_b", "int", "a$b", "simple"),
+                Stream.of("scheduler_expression", "a__b", "$int", "a$$b", "simple").map(PropertyType::propertyName).toList());
+    }
+
+    private String greet(final String filter) {
+        return ((Greeter) registry.find(Greeter.class.getName(), filter).orElseThrow().getInstance()).greet();
     }
 
     @Test
     void onlyTheSelectedJarsAreRead() throws Exception {
         component("a", Base.class, "");
         write();
+        bridge = new ComponentBridge(registry, Map.of());
         try (URLClassLoader loader = new URLClassLoader(new URL[]{directory.toUri().toURL()}, getClass().getClassLoader())) {
             assertEquals(0, bridge.scan(loader, manifest -> false));
         }
@@ -323,6 +459,11 @@ class ComponentBridgeTest {
         descriptor(name, "<scr:component xmlns:scr='http://www.osgi.org/xmlns/scr/v1.3.0' name='" + name + "' immediate='true'"
                 + (type == Publisher.class || type == Base.class || type == Failing.class ? " activate='activate' deactivate='deactivate'>" : ">")
                 + implementation(type) + content + "</scr:component>");
+    }
+
+    private void configured(final String name, final String policy, final String pid, final Class<?> type, final String content) {
+        descriptor(name, "<scr:component xmlns:scr='http://www.osgi.org/xmlns/scr/v1.3.0' name='" + name + "' configuration-policy='" + policy
+                + "' configuration-pid='" + pid + "' modified='activate' activate='activate'>" + implementation(type) + content + "</scr:component>");
     }
 
     private void descriptor(final String name, final String xml) {
@@ -353,6 +494,7 @@ class ComponentBridgeTest {
     private void start() throws IOException {
         write();
         final URLClassLoader loader = new URLClassLoader(new URL[]{directory.toUri().toURL()}, getClass().getClassLoader());
+        bridge = new ComponentBridge(registry, configurations);
         bridge.scan(loader, manifest -> manifest.getPath().startsWith(directory.toString()));
         bridge.start();
     }
