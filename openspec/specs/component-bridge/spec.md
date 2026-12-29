@@ -61,6 +61,19 @@ If a component fails or a mandatory reference cannot be resolved, the start SHAL
 - **WHEN** the bridge starts
 - **THEN** the message SHALL name the first component with interface and filter, and SHALL NOT list the second one as a cause
 
+### Requirement: Optional components
+The caller SHALL be able to select components by the properties of their descriptor that stay out if a service they need is missing. All other components SHALL still be required.
+
+#### Scenario: Component of an operation that has a script
+- **GIVEN** a generated component with the property `operation.name` that needs a Java implementation, and no such implementation
+- **WHEN** the bridge starts and the caller selected the components with `operation.name`
+- **THEN** the component SHALL NOT start, and the start SHALL succeed
+
+#### Scenario: Another component needs it
+- **GIVEN** a component that is not selected and needs a service of a component that stayed out
+- **WHEN** the bridge starts
+- **THEN** the start SHALL fail and name the missing service
+
 ### Requirement: Services of components
 Services that a component publishes by its descriptor or registers in its activation SHALL be available to the other components and to the listeners, with their properties, until the component stops.
 

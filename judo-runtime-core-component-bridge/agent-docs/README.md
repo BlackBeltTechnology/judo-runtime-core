@@ -26,7 +26,9 @@ Register the services of the platform with the properties that they have on Kara
 - Component properties, published services.
 - `BundleContext.registerService`, `ServiceRegistration.unregister`, `ServiceRegistration.getReference`, `ServiceReference.getProperty`, `ServiceReference.getPropertyKeys`.
 
-Everything else is an error that names the descriptor or the method: nothing is ignored. Not supported now: component property types with `value()` or `PREFIX_`, several configurations of one component, factory configurations, `0..n` and `1..n`, constructor injection, component factories, service scopes.
+Everything else is an error that names the descriptor or the method: nothing is ignored. `bridge.start(properties -> ...)` selects components that may stay out if a service is missing. Generated components of operations need this: they exist for script operations too, which have no Java implementation. Check afterwards with `DispatcherFunctionRegistry` that every operation has a function.
+
+Not supported now: component property types with `value()` or `PREFIX_`, several configurations of one component, factory configurations, `0..n` and `1..n`, constructor injection, component factories, service scopes.
 
 ## Different from Karaf
 
