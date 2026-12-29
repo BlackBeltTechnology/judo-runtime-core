@@ -22,11 +22,11 @@ Register the services of the platform with the properties that they have on Kara
 
 - References by field or by `bind` / `unbind` method, `0..1` and `1..1`, target filter, `static` and `dynamic`, `service.ranking`.
 - `activate` and `deactivate` with `ComponentContext`, `BundleContext`, `Map` and component property type (`Config config`) parameters.
-- Configuration by `configuration-pid` or by the name of the component. It overrides the properties of the descriptor and, with `<reference>.target`, the filter of a reference. A component that requires a configuration and has none does not start, as on Karaf.
+- Configuration by `configuration-pid`, or by the name of the component if it does not declare one. It overrides the properties of the descriptor and, with `<reference>.target`, the filter of a reference. A component that requires a configuration and has none does not start, as on Karaf.
 - Component properties, published services.
 - `BundleContext.registerService`, `ServiceRegistration.unregister`, `ServiceRegistration.getReference`, `ServiceReference.getProperty`, `ServiceReference.getPropertyKeys`.
 
-Everything else is an error that names the descriptor or the method: nothing is ignored. Not supported now: several configurations of one component, factory configurations, `0..n` and `1..n`, constructor injection, component factories, service scopes.
+Everything else is an error that names the descriptor or the method: nothing is ignored. Not supported now: component property types with `value()` or `PREFIX_`, several configurations of one component, factory configurations, `0..n` and `1..n`, constructor injection, component factories, service scopes.
 
 ## Different from Karaf
 

@@ -277,8 +277,10 @@ final class Component {
         final List<Class<?>> supported = List.of(ComponentContext.class, BundleContext.class, Map.class);
         final Method method = method(type, declared == null ? defaultName : declared, parameters -> Arrays.stream(parameters)
                 .allMatch(parameter -> supported.contains(parameter) || PropertyType.isSupported(parameter)));
-        if (method == null && declared != null) {
-            throw new NoSuchMethodException(type.getName() + "." + declared + " with parameters that the component bridge supports");
+        final boolean typed = declared == null && method == null
+                && method(type, defaultName, parameters -> Arrays.stream(parameters).anyMatch(Class::isAnnotation)) != null;
+        if (method == null && declared != null || typed) {
+            throw new NoSuchMethodException(type.getName() + "." + (declared == null ? defaultName : declared) + " with parameters that the component bridge supports");
         }
         return method;
     }

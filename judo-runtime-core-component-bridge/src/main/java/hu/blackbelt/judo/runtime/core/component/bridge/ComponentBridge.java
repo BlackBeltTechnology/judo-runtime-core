@@ -259,7 +259,8 @@ public final class ComponentBridge {
         for (Component component : open.keySet()) {
             for (Reference reference : missing(component)) {
                 final String line = "\n  " + component.getName() + " needs " + reference.type() + (reference.target() == null ? "" : " " + reference.target())
-                        + withoutConfiguration.stream().filter(provider -> provider.interfaces().contains(reference.type()) && canProvide(provider, reference))
+                        + withoutConfiguration.stream().filter(provider -> provider.interfaces().contains(reference.type())
+                                && canProvide(provider.with(Map.of(Constants.SERVICE_PID, provider.configurationPid())), reference))
                         .map(provider -> " (" + provider.name() + " has no configuration " + provider.configurationPid() + ")").collect(Collectors.joining());
                 all.add(line);
                 if (open.keySet().stream().noneMatch(provider -> provider != component && provider.getDescriptor().interfaces().contains(reference.type())

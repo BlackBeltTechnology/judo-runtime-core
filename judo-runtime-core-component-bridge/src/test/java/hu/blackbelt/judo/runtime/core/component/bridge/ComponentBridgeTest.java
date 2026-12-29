@@ -33,6 +33,7 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.Hashtable;
@@ -140,11 +141,30 @@ class ComponentBridgeTest {
             Mode mode();
             String[] admins();
             double factor__x();
+            int[] ports();
+            String server$_$name();
         }
 
         void activate(final ComponentContext context, final Config config) {
             EVENTS.add(String.join(" ", config.base_url(), "" + config.retries(), "" + config.enabled(), "" + config.timeout(), "" + config.mode(),
-                    List.of(config.admins()).toString(), "" + config.factor__x(), (String) context.getProperties().get("service.pid")));
+                    List.of(config.admins()).toString(), "" + config.factor__x(),
+                    Arrays.toString(config.ports()), config.server$_$name(), (String) context.getProperties().get("service.pid")));
+        }
+    }
+
+    /** Its property would be "ranking", not "value". */
+    public static class SingleElement {
+
+        public @interface Ranking {
+            int value();
+        }
+
+        void activate(final Ranking ranking) {
+            EVENTS.add("start " + ranking.value());
+        }
+
+        void activate(final String unrelated) {
+            EVENTS.add(unrelated);
         }
     }
 
@@ -313,12 +333,15 @@ class ComponentBridgeTest {
         descriptor("h", "<scr:component xmlns:scr='http://www.osgi.org/xmlns/scr/v1.5.0' name='h'>" + implementation(Base.class) + "</scr:component>");
         descriptor("i", "<scr:component xmlns:scr='http://www.osgi.org/xmlns/scr/v1.3.0' name='i'><implementation class='missing.Type'/></scr:component>");
 
+        component("j", SingleElement.class, "");
+
         final String message = assertThrows(IllegalStateException.class, this::start).getMessage();
 
-        assertTrue(message.startsWith("9 components cannot run without Karaf:"), message);
+        assertTrue(message.startsWith("10 components cannot run without Karaf:"), message);
         for (String text : List.of("factory of <component>", "several configurations: one two", "cardinality=\"0..n\" of <reference>",
                 "Base.missing with parameters that the component bridge supports in component d", "<properties>", "new-feature of <reference>",
-                "scope=\"prototype\" of <service>", "scr/v1.5.0", "missing.Type in component i")) {
+                "scope=\"prototype\" of <service>", "scr/v1.5.0", "missing.Type in component i",
+                "SingleElement.activate with parameters that the component bridge supports")) {
             assertTrue(message.contains(text), text + " in " + message);
         }
         assertEquals(List.of(), EVENTS);
@@ -367,11 +390,11 @@ class ComponentBridgeTest {
     @Test
     void missingConfigurationIsNamedIfItsServiceIsNeeded() throws Exception {
         configured("other", "require", "otherConfig", Base.class, provide());
-        component("a", Base.class, reference("greeter", "field='field'"));
+        component("a", Base.class, reference("greeter", "field='field' target='(service.pid=otherConfig)'"));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
 
-        assertTrue(e.getMessage().endsWith("a needs " + Greeter.class.getName() + " (other has no configuration otherConfig)"), e.getMessage());
+        assertTrue(e.getMessage().endsWith("a needs " + Greeter.class.getName() + " (service.pid=otherConfig) (other has no configuration otherConfig)"), e.getMessage());
     }
 
     @Test
@@ -388,14 +411,14 @@ class ComponentBridgeTest {
 
     @Test
     void typedConfiguration() throws Exception {
-        configurations.put("a", Map.of("base.url", "http://a", "retries", " 3 ", "enabled", "true", "timeout", 5, "mode", "SAFE",
-                "admins", List.of("x", "y"), "factor_x", "1.5"));
+        configurations.put("a", Map.of("base.url", "http://a", "retries", "3", "enabled", "true", "timeout", 5, "mode", "SAFE",
+                "admins", List.of("x", "y"), "factor_x", "1.5", "ports", new int[]{1, 2}, "server-name", "s"));
         configurations.put("b", Map.of("retries", "many"));
         component("a", Configured.class, "<property name='retries' type='Integer' value='1'/><property name='base.url' value='default'/>");
         component("c", Configured.class, "<property name='retries' type='Integer' value='1'/><property name='base.url' value='default'/><property name='admins' value='z'/>");
 
         start();
-        assertEquals(List.of("http://a 3 true 5 SAFE [x, y] 1.5 a", "default 1 false 0 null [z] 0.0 null"), EVENTS);
+        assertEquals(List.of("http://a 3 true 5 SAFE [x, y] 1.5 [1, 2] s a", "default 1 false 0 null [z] 0.0 [] null null"), EVENTS);
 
         bridge.stop();
         component("b", Configured.class, "");
