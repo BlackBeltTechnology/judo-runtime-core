@@ -79,6 +79,7 @@ all 31 modules; `-DskipModules=true` builds the parent alone.
 | `judo-runtime-core-guice-hsqldb` | Jar. Guice datasource wiring for HSQLDB (HikariCP + Atomikos JDBC transactions). |
 | `judo-runtime-core-guice-postgresql` | Jar. Guice datasource wiring for PostgreSQL; tests run against a TestContainers Postgres. |
 | `judo-runtime-core-guice-jetty` | Jar. Embedded Jetty server module so a Guice-assembled runtime serves HTTP standalone. |
+| `judo-runtime-core-guice-filestore` | Jar. File store of a Guice-assembled runtime: filesystem, RDBMS or S3, upload/download tokens and servlets on the embedded Jetty. |
 | `judo-runtime-core-guice-cxf` | Jar. Joins Guice, Jetty and CXF: JAX-RS frontend, CORS, logging/metrics features and Jackson providers on the injected runtime. |
 | `judo-runtime-core-guice-keycloak` | Jar. Adds Keycloak-backed security to the Guice+CXF stack; integration-tested against a Keycloak container. |
 | `judo-runtime-core-dependencies` | Pom. Dependency-management BOM pinning every runtime artifact and third-party version, so consumers import one coordinate instead of aligning versions by hand. |
