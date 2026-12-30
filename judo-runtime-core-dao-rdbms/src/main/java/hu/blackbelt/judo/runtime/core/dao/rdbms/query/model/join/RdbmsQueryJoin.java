@@ -35,6 +35,10 @@ public class RdbmsQueryJoin extends RdbmsJoin {
     protected String getTableNameOrSubQuery(SqlConverterContext converterContext) {
         String resultSetSql = resultSet.toSql(converterContext.toBuilder().includeAlias(true).build());
         joinConditionTableAliases.addAll(resultSet.getJoinConditionTableAliases());
+        if (resultSet.isLateral()) {
+            joinConditionTableAliases.add(resultSet.getEnclosingOwnerAlias());
+            return "LATERAL (" + resultSetSql + ")";
+        }
         return "(" + resultSetSql + ")";
     }
 }
