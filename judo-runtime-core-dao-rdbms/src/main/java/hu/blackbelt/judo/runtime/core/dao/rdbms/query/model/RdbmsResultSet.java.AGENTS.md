@@ -59,4 +59,4 @@ entity attributes by `getSourceAttribute()`. A trailing `RdbmsOrderBy` on
 - `count` suppresses the select list entirely, so a counting result set must not be reused
   to read column values.
 
-Owner (`self`) used only by filter: joined once by `IN (:parentIds)`, parent ID column added. Aggregation: `isLateral()`, owner joined as `self_<alias>`, matched to row of enclosing query (one execution per owner row). See change: self-in-static-collection-filter
+Owner (`self`) used only by filter: joined once by `IN (:parentIds)`, parent ID column added. Aggregation: `isLateral()`, owner joined as `self_<query alias>_<alias>` (unique, nested queries can share owner), matched to row of enclosing query (one execution per owner row). See change: self-in-static-collection-filter

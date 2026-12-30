@@ -199,7 +199,8 @@ public class RdbmsResultSet extends RdbmsField {
     }
 
     private String getOwnerPrefix() {
-        return isLateral() ? OWNER_PREFIX : "";
+        // nested lateral queries can use the same owner, each of them needs its own alias
+        return isLateral() ? OWNER_PREFIX + query.getAlias() + "_" : "";
     }
 
     private void addOwnerJoin() {
@@ -766,6 +767,7 @@ public class RdbmsResultSet extends RdbmsField {
                 joins.stream()
                         .filter(j -> query.getSelect() != null && j.getPartnerTable() != null &&
                                 !Objects.equals(query.getSelect(), j.getPartnerTable()) &&
+                                !Objects.equals(owner, j.getPartnerTable()) &&
                                 // current join is not a partner table to any other join in this scope
                                 joins.stream().noneMatch(jj -> j.getPartnerTable() != null &&
                                         jj.getAlias().equals(j.getPartnerTable().getAlias())))
