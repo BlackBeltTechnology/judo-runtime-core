@@ -29,6 +29,7 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilderContext;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.model.join.*;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.processor.FilterJoinProcessorParameters;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.processor.JoinProcessParameters;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.ContainerReferenceUtil;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.RdbmsAliasUtil;
 import lombok.Builder;
 import lombok.Getter;
@@ -76,6 +77,9 @@ public class RdbmsResultSet extends RdbmsField {
 
     private final RdbmsBuilder rdbmsBuilder;
 
+    /** Container ({@code self}) is used by a filter but it is not on the navigation path. */
+    private final boolean containerJoined;
+
     @Getter
     private final Set<String> joinConditionTableAliases = new HashSet<>();
 
@@ -107,6 +111,10 @@ public class RdbmsResultSet extends RdbmsField {
                 .descendants(descendants)
                 .build();
 
+        containerJoined = builderContext.getParentIdFilterQuery() != null &&
+                Objects.equals(builderContext.getParentIdFilterQuery(), query) &&
+                ContainerReferenceUtil.usesContainerWithoutNavigation(query);
+
         final EClass type = query.getSelect().getType();
         baseTableName = type != null ? rdbmsBuilder.getTableName(type) : null;
         addColumnFeatures(resultSetBuilderContext, mask, withoutFeatures);
@@ -116,6 +124,10 @@ public class RdbmsResultSet extends RdbmsField {
 
         if (filterByInstances) {
             addFilterByInstancesConditions();
+        }
+
+        if (containerJoined) {
+            addContainerJoin();
         }
 
         if (!withoutFeatures || query.getSelect().isAggregated()) {
@@ -164,6 +176,33 @@ public class RdbmsResultSet extends RdbmsField {
         }
 
         rdbmsBuilder.addAncestorJoins(joins, query.getSelect(), resultSetBuilderContext);
+        if (containerJoined) {
+            rdbmsBuilder.addAncestorJoins(joins, query.getContainer(), resultSetBuilderContext);
+        }
+    }
+
+    private void addContainerJoin() {
+        final Node container = query.getContainer();
+        joins.add(RdbmsTableJoin.builder()
+                .tableName(rdbmsBuilder.getTableName(container.getType()))
+                .columnName(StatementExecutor.ID_COLUMN_NAME)
+                .alias(container.getAlias())
+                .onCondition(RdbmsFunction.builder()
+                        .pattern("{0} IN (:" + RdbmsAliasUtil.getParentIdsKey(query.getSelect()) + ")")
+                        .parameter(RdbmsColumn.builder()
+                                .partnerTable(container)
+                                .columnName(StatementExecutor.ID_COLUMN_NAME)
+                                .build())
+                        .build())
+                .build());
+        if (!skipParents && query.getNavigationJoins().isEmpty() && !query.getSelect().isAggregated()) {
+            // parent ID is used to move result records under their container records
+            columns.add(RdbmsColumn.builder()
+                    .partnerTable(container)
+                    .columnName(StatementExecutor.ID_COLUMN_NAME)
+                    .alias(getParentIdColumnAlias(container))
+                    .build());
+        }
     }
 
     private void addColumnFeatures(RdbmsBuilderContext resultSetBuilderContext, final Map<String, Object> mask, boolean withoutFeatures) {
@@ -591,6 +630,9 @@ public class RdbmsResultSet extends RdbmsField {
         newPrefixes.put(query.getSelect(), prefix);
         newPrefixes.putAll(query.getSelect().getAllJoins().stream()
                 .collect(Collectors.toMap(join -> join, join -> prefix)));
+        if (containerJoined) {
+            newPrefixes.put(query.getContainer(), prefix);
+        }
 
         SqlConverterContext resultContext = converterContext.toBuilder()
                 .prefixes(newPrefixes)
