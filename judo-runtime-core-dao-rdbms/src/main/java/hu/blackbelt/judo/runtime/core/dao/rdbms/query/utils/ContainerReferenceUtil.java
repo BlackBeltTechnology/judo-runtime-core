@@ -24,6 +24,7 @@ import com.google.common.collect.Iterators;
 import hu.blackbelt.judo.meta.query.FeatureWithNode;
 import hu.blackbelt.judo.meta.query.Join;
 import hu.blackbelt.judo.meta.query.Node;
+import hu.blackbelt.judo.meta.query.OrderBy;
 import hu.blackbelt.judo.meta.query.Select;
 import hu.blackbelt.judo.meta.query.SubSelect;
 import hu.blackbelt.judo.meta.query.SubSelectJoin;
@@ -49,23 +50,28 @@ public class ContainerReferenceUtil {
     }
 
     /**
-     * Get the outer record used by a filter or by an ordering of a subselect that starts from all records of a type.
+     * Get the outer record that has to be joined to a subselect. It is used by a filter or by an ordering of a subselect that
+     * starts from all records of a type, or by the aggregated expression of any subselect, i.e.
+     * {@code self.favourites!sum(b | b.size * self.level)}.
      *
      * @param query subselect
-     * @return node of the outer record, empty if the subselect starts from it or does not use any
+     * @return node of the outer record, empty if it is available without a separate join
      * @throws UnsupportedOperationException if more than one outer record is used
      */
     public static Optional<Node> getReferencedOwner(final SubSelect query) {
         final Set<Node> outerNodes = getOuterNodes(query);
-        if (!(query.getBase() instanceof Select) || outerNodes.contains(query.getBase())) {
-            return Optional.empty();
-        }
+        final Stream<? extends EObject> filtersAndOrderings = startsFromAllRecords(query, outerNodes)
+                ? Stream.concat(query.getFilters().stream(), query.getOrderBys().stream())
+                : Stream.empty();
+        final Stream<? extends EObject> aggregatedFeatures = query.getSelect().isAggregated()
+                ? query.getSelect().getFeatures().stream()
+                : Stream.empty();
 
-        final Set<Node> owners = Stream.concat(query.getFilters().stream(), query.getOrderBys().stream())
+        final Set<Node> owners = Stream.concat(filtersAndOrderings, aggregatedFeatures)
                 .flatMap(n -> getReferencedNodes(n, outerNodes).stream())
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (owners.size() > 1) {
-            throw new UnsupportedOperationException("Filter of all " + query.getSelect().getType().getName() +
+            throw new UnsupportedOperationException("Expression of " + query.getSelect().getType().getName() +
                     " records uses more than one outer record (" +
                     owners.stream().map(o -> o.getType().getName()).collect(Collectors.joining(", ")) + ")");
         }
@@ -95,6 +101,20 @@ public class ContainerReferenceUtil {
                                 .isPresent());
     }
 
+    /**
+     * Check that the ordering of a subselect uses its container, so records can have a different order for each container.
+     */
+    public static boolean usesContainerInOrdering(final SubSelect query) {
+        final Node container = query.getContainer();
+        return container != null &&
+                Stream.concat(query.getOrderBys().stream(), query.getNavigationJoins().stream().flatMap(j -> j.getOrderBys().stream()))
+                        .anyMatch(o -> !getReferencedNodes(o, Set.of(container)).isEmpty());
+    }
+
+    private static boolean startsFromAllRecords(final SubSelect query, final Set<Node> outerNodes) {
+        return query.getBase() instanceof Select && !outerNodes.contains(query.getBase());
+    }
+
     private static Set<Node> getOuterNodes(final SubSelect query) {
         final Set<Node> nodes = new LinkedHashSet<>();
         EObject current = query.eContainer();
@@ -109,6 +129,10 @@ public class ContainerReferenceUtil {
 
     private static Collection<Node> getReferencedNodes(final EObject root, final Set<Node> candidates) {
         final Set<Node> found = new LinkedHashSet<>();
+        if (root instanceof OrderBy && ((OrderBy) root).getFeature() != null) {
+            // feature of an ordering is not contained by the ordering
+            ((OrderBy) root).getFeature().getNodes().forEach(n -> addStart(n, candidates, found));
+        }
         final Iterator<EObject> it = Iterators.concat(Iterators.singletonIterator(root), root.eAllContents());
         while (it.hasNext()) {
             final EObject o = it.next();

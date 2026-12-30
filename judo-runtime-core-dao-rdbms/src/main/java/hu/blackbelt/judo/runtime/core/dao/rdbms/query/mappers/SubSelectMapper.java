@@ -44,6 +44,7 @@ public class SubSelectMapper extends RdbmsMapper<SubSelect> {
                         .query(subSelect)
                         .builderContext(builderContext)
                         .withoutFeatures(withoutFeatures)
+                        .correlated(true)
                         .build())
                 .stream();
     }
