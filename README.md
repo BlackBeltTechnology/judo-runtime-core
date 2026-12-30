@@ -48,6 +48,7 @@ graph TD
         GUICE_HSQLDB[guice-hsqldb]
         GUICE_PG[guice-postgresql]
         GUICE_JETTY[guice-jetty]
+        GUICE_FS[guice-filestore]
         GUICE_CXF[guice-cxf]
         GUICE_KC[guice-keycloak]
         GUICE_TEST[guice-testkit]
