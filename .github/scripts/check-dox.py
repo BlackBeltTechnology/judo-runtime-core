@@ -11,6 +11,8 @@ change a file, update its row. When the row is still right, say so in a commit m
 
     Dox-Unchanged: <reason>
 
+Files in the root directory are not checked: the root `AGENTS.md` carries no rows.
+
 Exit code: 0 no findings, 1 findings, 2 the check could not run.
 """
 import argparse
@@ -38,6 +40,7 @@ JUNK = {".ds_store", "thumbs.db", "desktop.ini"}
 # Build output, vendored files, and configuration of removed assistants.
 SKIP_DIR_PARTS = {"target", "node_modules", ".git", "dist", "build", ".claude", ".opencode", ".gemini", ".agent"}
 
+FILE_NAME = re.compile(r"^[^/\s*{}<>]+\.\w+$")   # other names in a row are not files
 CODE = re.compile(r"`([^`]+)`")
 SEPARATOR = re.compile(r"^\|[\s:|-]*-[\s:|-]*$")
 
@@ -109,6 +112,12 @@ def rows_for(path, rows):
     """Rows that describe the file, named by its basename or its full path."""
     names = {posixpath.basename(path), path}
     return [row for cell, row in rows if names & set(cell)]
+
+
+def named_files(directory, rows):
+    """Paths of the files of this directory that the rows name."""
+    names = {n[len(directory) + 1:] if n.startswith(directory + "/") else n for cell, _row in rows for n in cell}
+    return {f"{directory}/{n}" for n in names if FILE_NAME.match(n)}
 
 
 def sidecars(path):
@@ -213,18 +222,25 @@ def find(repo, base, head, exclusions):
                   and posixpath.basename(path) != "pom.xml"
                   and not any(changes.get(s, "D") != "D" for s in sidecars(path))):
                 unchanged.append(f"{path}: file changed, but not its row in {agents}")
+
+        if agents not in files:
+            continue
+        for path in sorted(p for p in after if posixpath.dirname(p) == directory and p not in files):
+            required = agents not in before and is_eligible(path)
+            if is_describable(path) and (required or rows_for(path, old)) and not rows_for(path, new):
+                failures.append(f"{path}: no row in {agents}")
+        if in_source_tree(agents):
+            for path in sorted(named_files(directory, new) - named_files(directory, old) - after):
+                failures.append(f"{path}: {agents} has a new row for it, but there is no such file")
     return failures, unchanged, warnings
 
 
-def skip_reason(repo, env):
+def skip_reason(env):
     """Why this pull request is not checked, or None. A local run sets none of the variables."""
     if env.get("DOX_AUTHOR_TYPE") == "Bot":
         return "opened by a bot"
     if env.get("DOX_HEAD_REF", "").startswith(("increment/", "release/")):
         return "version or release branch"
-    if (env.get("DOX_BASE_REF") == "master"
-            and git(repo, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/develop", check=False)):
-        return "its commits were checked on develop"
     return None
 
 
@@ -234,7 +250,7 @@ def show(text):
 
 
 def run(args, env):
-    skipped = skip_reason(args.repo, env)
+    skipped = skip_reason(env)
     if skipped:
         show(f"skipped: {skipped}")
         return 0
