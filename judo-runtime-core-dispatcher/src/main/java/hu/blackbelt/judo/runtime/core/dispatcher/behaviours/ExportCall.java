@@ -38,6 +38,7 @@ import org.eclipse.emf.ecore.*;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static com.google.common.base.Preconditions.checkArgument;
 
@@ -135,11 +136,7 @@ public class ExportCall extends AlwaysRollbackTransactionalBehaviourCall {
                         .map(_this -> Optional.ofNullable(((Payload) _this).get(owner.getName())));
 
                 if (resultInThis.isPresent()) {
-                    Object res = resultInThis.get().orElse(null);
-
-                    if(res != null && res instanceof Payload) {
-                        operationResultPayload = List.of((Payload) res);
-                    }
+                    operationResultPayload = asList(resultInThis.get().orElse(null));
                 } else {
                     operationResultPayload = serviceContext.getDao().searchNavigationResultAt((Serializable) exchange.get(serviceContext.getIdentifierProvider().getName()), owner, queryCustomizer);
                 }
@@ -149,7 +146,7 @@ public class ExportCall extends AlwaysRollbackTransactionalBehaviourCall {
 
                     Object resultStream = exporter.exportToInputStream(null,
                             operationResultPayload,
-                            queryCustomizer.getMask().keySet().stream().toList(),
+                            exportedAttributes(owner.getEReferenceType(), queryCustomizer.getMask()),
                             null,
                             asmModel,
                             serviceContext.getAsmUtils().getClassifierFQName(owner.getEReferenceType()),
@@ -169,6 +166,26 @@ public class ExportCall extends AlwaysRollbackTransactionalBehaviourCall {
             exchange.put(DefaultDispatcher.RECORD_COUNT_KEY, inputParameter.getRecordCount());
         }
         return callInterceptorUtil.postCallInterceptors(inputParameter, result);
+    }
+
+    /** The relation can be part of the bound instance already: a collection, a single record or nothing. */
+    @SuppressWarnings("unchecked")
+    static List<Payload> asList(final Object relation) {
+        if (relation == null) {
+            return List.of();
+        }
+        return relation instanceof Collection ? List.copyOf((Collection<Payload>) relation) : List.of((Payload) relation);
+    }
+
+    /** Without a mask all attributes of the type, except those that are generated for the default value of another one. */
+    static List<String> exportedAttributes(final EClass type, final Map<String, Object> mask) {
+        if (mask != null) {
+            return List.copyOf(mask.keySet());
+        }
+        final Set<String> defaults = type.getEAllAttributes().stream()
+                .flatMap(attribute -> AsmUtils.getExtensionAnnotationValue(attribute, "default", false).stream())
+                .collect(Collectors.toSet());
+        return type.getEAllAttributes().stream().map(ENamedElement::getName).filter(name -> !defaults.contains(name)).toList();
     }
 
     @Builder
