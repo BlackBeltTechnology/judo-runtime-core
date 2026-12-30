@@ -26,6 +26,7 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilder;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilderContext;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.model.*;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.processor.JoinProcessParameters;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.ContainerReferenceUtil;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.RdbmsAliasUtil;
 import lombok.Builder;
 import lombok.Getter;
@@ -60,6 +61,9 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
 
     private final SubSelect query;
 
+    /** Container ({@code self}) is used by an object selector, i.e. any(), but the navigation does not start from it. */
+    private final boolean containerJoined;
+
     @Builder
     private RdbmsNavigationJoin(@NonNull final SubSelect query,
                                 final RdbmsBuilderContext builderContext,
@@ -92,6 +96,22 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
         final EClass baseType = query.getBase() != null ? query.getBase().getType() : navigationJoinList.get(0).getType();
         subFrom = rdbmsBuilder.getTableName(baseType);
 
+        containerJoined = Objects.equals(parentIdFilterQuery, query) && ContainerReferenceUtil.usesContainerInObjectSelector(query);
+        if (containerJoined) {
+            subJoins.add(RdbmsTableJoin.builder()
+                    .tableName(rdbmsBuilder.getTableName(query.getContainer().getType()))
+                    .columnName(StatementExecutor.ID_COLUMN_NAME)
+                    .alias(query.getContainer().getAlias())
+                    .onCondition(RdbmsFunction.builder()
+                            .pattern("{0} IN (:" + RdbmsAliasUtil.getParentIdsKey(query.getSelect()) + ")")
+                            .parameter(RdbmsColumn.builder()
+                                    .partnerTable(query.getContainer())
+                                    .columnName(StatementExecutor.ID_COLUMN_NAME)
+                                    .build())
+                            .build())
+                    .build());
+        }
+
         Predicate<SubSelect> isStaticQueryWhichReturnsPrimitive = q -> q.getContainer() == null ||
                 (q.getNavigationJoins()
                 .stream()
@@ -103,7 +123,7 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
                 !(query.getBase() instanceof Select && !(query.getContainer() instanceof SubSelectJoin) &&
                         query.getBase().getFeatures().isEmpty() && (query.getSelect().isAggregated() && !isStaticQueryWhichReturnsPrimitive.test(query)))) {
             subFeatures.add(RdbmsColumn.builder()
-                    .partnerTable(query.getBase())
+                    .partnerTable(containerJoined ? query.getContainer() : query.getBase())
                     .columnName(StatementExecutor.ID_COLUMN_NAME)
                     .alias(RdbmsAliasUtil.getParentIdColumnAlias(query.getContainer()))
                     .build());
@@ -311,6 +331,9 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
         newPrefixes.putAll(converterContext.getPrefixes());
         if (query.getBase() != null) {
             newPrefixes.put(query.getBase(), subSelectJoinPrefix);
+        }
+        if (containerJoined) {
+            newPrefixes.put(query.getContainer(), subSelectJoinPrefix);
         }
         newPrefixes.putAll(query.getNavigationJoins().stream()
                 .collect(Collectors.toMap(join -> join, join -> subSelectJoinPrefix)));
