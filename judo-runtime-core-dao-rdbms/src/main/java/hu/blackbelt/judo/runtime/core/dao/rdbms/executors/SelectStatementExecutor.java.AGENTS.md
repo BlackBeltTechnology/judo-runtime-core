@@ -8,3 +8,5 @@ Constructor registers every expression translator (`MeasuredDecimalConstantTrans
 **Moved types.** `Context` (request-time filter conversion through `QueryFactory.dataExpressionToFeature`) is imported from `hu.blackbelt.judo.tatami.asm2query`, no longer from `hu.blackbelt.judo.runtime.core.query`. Its counters are the factory's `getNextSourceIndex()` / `getNextTargetIndex()`, so aliases continue after a restored query model. See change: persisted-query-model
 
 `selectMetadata`: `__createdBy` reads `CREATE_USERNAME`, `__createdById` reads `CREATE_USER_ID`. See change: JNG-6482.
+
+Object selector (`any()`) result goes to its own owner if filter uses `self`, no fallback to all owners. IDs are parent IDs too when only filter uses container (`ContainerReferenceUtil`). See change: self-in-static-collection-filter
