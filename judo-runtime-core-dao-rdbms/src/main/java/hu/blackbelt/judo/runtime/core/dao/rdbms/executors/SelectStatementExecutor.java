@@ -717,6 +717,7 @@ public class SelectStatementExecutor extends StatementExecutor {
         }
 
         final Feature filter = queryFactory.dataExpressionToFeature(translatedFilterExpression, Context.builder()
+                .createdQueryObjects(new ArrayList<>())
                 .node(node)
                 .sourceCounter(queryFactory.getNextSourceIndex())
                 .targetCounter(queryFactory.getNextTargetIndex())
@@ -1274,6 +1275,9 @@ public class SelectStatementExecutor extends StatementExecutor {
 
         final Target subQueryTarget = subSelect.getSelect().getMainTarget();
         final String subParentKey = RdbmsAliasUtil.getParentIdColumnAlias(subSelect.getContainer());
+        // result of an object selector has no owner, unless its filter uses the owner (self)
+        final boolean ownerUnknown = subSelect.getPartner() instanceof SubSelectJoin &&
+                !ContainerReferenceUtil.usesContainerInObjectSelector(subSelect);
         if (log.isTraceEnabled()) {
             log.trace("  - subquery target: {}", subQueryTarget);
             log.trace("  - parent key: {}", subParentKey);
@@ -1303,7 +1307,7 @@ public class SelectStatementExecutor extends StatementExecutor {
                 if (targetResult.containsKey(id)) {
                     containers.add(targetResult.get(id));
                 } else {
-                    if (subSelect.getPartner() instanceof SubSelectJoin) {
+                    if (ownerUnknown) {
                         if (log.isDebugEnabled()) {
                             log.debug("No (parent) ID found in container but object selector used, adding all targets");
                         }
@@ -1332,7 +1336,7 @@ public class SelectStatementExecutor extends StatementExecutor {
                             payload.putIfAbsent(TRANSFEROBJECT_TYPE_KEY, classifierFQName);
                             containers.add(payload);
                         } else {
-                            if (subSelect.getPartner() instanceof SubSelectJoin) {
+                            if (ownerUnknown) {
                                 if (log.isDebugEnabled()) {
                                     log.debug("No parent ID found in container but object selector used, adding all targets");
                                 }

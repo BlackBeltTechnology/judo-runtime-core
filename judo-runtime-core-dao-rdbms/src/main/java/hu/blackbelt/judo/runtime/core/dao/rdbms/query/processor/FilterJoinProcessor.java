@@ -71,7 +71,7 @@ public class FilterJoinProcessor {
         }
 
         // already joined by the result set, must not be reached again from its own container
-        final Node joinedContainer = ContainerReferenceUtil.usesContainerWithoutNavigation(query) ? query.getContainer() : null;
+        final Node joinedOwner = ContainerReferenceUtil.getReferencedOwner(query).orElse(null);
 
         int sizeOfJoinsBeforeFilterJoins = joins.size();
 
@@ -87,7 +87,7 @@ public class FilterJoinProcessor {
             if (addJoinsOfFilterFeature) {
                 List<Join> filterFeaturesNotProcessed =
                         filter.getFeature().getNodes().stream()
-                              .filter(n -> !Objects.equals(n, filter) && n instanceof Join && !Objects.equals(n, joinedContainer))
+                              .filter(n -> !Objects.equals(n, filter) && n instanceof Join && !Objects.equals(n, joinedOwner))
                               .flatMap(n -> ((Join) n).getAllJoins().stream())
                               .toList();
 
@@ -103,7 +103,7 @@ public class FilterJoinProcessor {
                             // and that Select does not have its own container
                             processJoinTreeForFilter(builderContext, join, processedNodesForJoins, filter, joins, rdbmsBuilder);
                         } else {
-                            processExistingJoinTree(builderContext, join, processedNodesForJoins, joins, rdbmsBuilder, joinedContainer);
+                            processExistingJoinTree(builderContext, join, processedNodesForJoins, joins, rdbmsBuilder, joinedOwner);
                         }
                     }
                 }
@@ -126,7 +126,7 @@ public class FilterJoinProcessor {
                                                                                                     .build())
                                                                            .outer(true)
                                                                            .columnName(RdbmsAliasUtil.getOptionalParentIdColumnAlias(f.getSubSelect().getContainer()))
-                                                                           .partnerTable(f.getSubSelect().getNavigationJoins().isEmpty() ? null : getPartnerTable(f.getSubSelect(), joinedContainer))
+                                                                           .partnerTable(f.getSubSelect().getNavigationJoins().isEmpty() ? null : getPartnerTable(f.getSubSelect(), joinedOwner))
                                                                            .partnerColumnName(f.getSubSelect().getNavigationJoins().isEmpty() ? null : StatementExecutor.ID_COLUMN_NAME)
                                                                            .alias(f.getSubSelect().getAlias())
                                                                            .build())
@@ -150,12 +150,12 @@ public class FilterJoinProcessor {
     }
 
     /**
-     * An aggregation that starts from the container of the query ({@code self}) belongs to that record, not to the
+     * An aggregation that starts from the outer record of the query ({@code self}) belongs to that record, not to the
      * filtered one, i.e. {@code M::Ball!filter(b | self.favourites!count() > 0)}.
      */
-    private static Node getPartnerTable(final SubSelect aggregation, final Node joinedContainer) {
-        return joinedContainer != null && Objects.equals(aggregation.getBase(), joinedContainer)
-                ? joinedContainer
+    private static Node getPartnerTable(final SubSelect aggregation, final Node joinedOwner) {
+        return joinedOwner != null && Objects.equals(aggregation.getBase(), joinedOwner)
+                ? joinedOwner
                 : aggregation.getContainer();
     }
 
@@ -192,10 +192,10 @@ public class FilterJoinProcessor {
         }
     }
 
-    private static void processExistingJoinTree(RdbmsBuilderContext builderContext, Join join, List<Join> processedNodesForJoins, List<RdbmsJoin> joins, RdbmsBuilder rdbmsBuilder, Node joinedContainer) {
+    private static void processExistingJoinTree(RdbmsBuilderContext builderContext, Join join, List<Join> processedNodesForJoins, List<RdbmsJoin> joins, RdbmsBuilder rdbmsBuilder, Node joinedOwner) {
         Stack<Join> joinStack = new Stack<>();
         Node currentNode = join;
-        while (currentNode instanceof Join currentJoin && !Objects.equals(currentNode, joinedContainer)) {
+        while (currentNode instanceof Join currentJoin && !Objects.equals(currentNode, joinedOwner)) {
             processedNodesForJoins.add(currentJoin);
 
             joinStack.push(currentJoin);

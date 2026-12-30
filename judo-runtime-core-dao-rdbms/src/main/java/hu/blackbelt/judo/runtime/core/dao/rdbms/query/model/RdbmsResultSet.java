@@ -77,8 +77,17 @@ public class RdbmsResultSet extends RdbmsField {
 
     private final RdbmsBuilder rdbmsBuilder;
 
-    /** Container ({@code self}) is used by a filter but it is not on the navigation path. */
-    private final boolean containerJoined;
+    private static final String OWNER_PREFIX = "self_";
+
+    /** Outer record ({@code self}) that is used by a filter but is not on the navigation path, null if there is none. */
+    private final Node owner;
+
+    /** Owner is selected by the parent IDs of the statement, otherwise by the row of the enclosing query. */
+    private final boolean ownerSelectedByParentIds;
+
+    /** Alias of the owner in the enclosing query, available after conversion to SQL. */
+    @Getter
+    private String enclosingOwnerAlias;
 
     @Getter
     private final Set<String> joinConditionTableAliases = new HashSet<>();
@@ -111,9 +120,10 @@ public class RdbmsResultSet extends RdbmsField {
                 .descendants(descendants)
                 .build();
 
-        containerJoined = builderContext.getParentIdFilterQuery() != null &&
+        owner = ContainerReferenceUtil.getReferencedOwner(query).orElse(null);
+        ownerSelectedByParentIds = owner != null &&
                 Objects.equals(builderContext.getParentIdFilterQuery(), query) &&
-                ContainerReferenceUtil.usesContainerWithoutNavigation(query);
+                Objects.equals(owner, query.getContainer());
 
         final EClass type = query.getSelect().getType();
         baseTableName = type != null ? rdbmsBuilder.getTableName(type) : null;
@@ -126,8 +136,8 @@ public class RdbmsResultSet extends RdbmsField {
             addFilterByInstancesConditions();
         }
 
-        if (containerJoined) {
-            addContainerJoin();
+        if (owner != null) {
+            addOwnerJoin();
         }
 
         if (!withoutFeatures || query.getSelect().isAggregated()) {
@@ -176,32 +186,61 @@ public class RdbmsResultSet extends RdbmsField {
         }
 
         rdbmsBuilder.addAncestorJoins(joins, query.getSelect(), resultSetBuilderContext);
-        if (containerJoined) {
-            rdbmsBuilder.addAncestorJoins(joins, query.getContainer(), resultSetBuilderContext);
+        if (owner != null) {
+            addOwnerAncestorJoins();
         }
     }
 
-    private void addContainerJoin() {
-        final Node container = query.getContainer();
-        joins.add(RdbmsTableJoin.builder()
-                .tableName(rdbmsBuilder.getTableName(container.getType()))
+    /**
+     * Result set refers to a row of the enclosing query, it must be joined as LATERAL.
+     */
+    public boolean isLateral() {
+        return owner != null && !ownerSelectedByParentIds;
+    }
+
+    private String getOwnerPrefix() {
+        return isLateral() ? OWNER_PREFIX : "";
+    }
+
+    private void addOwnerJoin() {
+        final RdbmsTableJoin.RdbmsTableJoinBuilder<?, ?> join = RdbmsTableJoin.builder()
+                .tableName(rdbmsBuilder.getTableName(owner.getType()))
                 .columnName(StatementExecutor.ID_COLUMN_NAME)
-                .alias(container.getAlias())
-                .onCondition(RdbmsFunction.builder()
-                        .pattern("{0} IN (:" + RdbmsAliasUtil.getParentIdsKey(query.getSelect()) + ")")
-                        .parameter(RdbmsColumn.builder()
-                                .partnerTable(container)
-                                .columnName(StatementExecutor.ID_COLUMN_NAME)
-                                .build())
-                        .build())
-                .build());
-        if (!skipParents && query.getNavigationJoins().isEmpty() && !query.getSelect().isAggregated()) {
+                .alias(getOwnerPrefix() + owner.getAlias());
+        if (ownerSelectedByParentIds) {
+            join.onCondition(RdbmsFunction.builder()
+                    .pattern("{0} IN (:" + RdbmsAliasUtil.getParentIdsKey(query.getSelect()) + ")")
+                    .parameter(RdbmsColumn.builder()
+                            .partnerTable(owner)
+                            .columnName(StatementExecutor.ID_COLUMN_NAME)
+                            .build())
+                    .build());
+        }
+        joins.add(join.build());
+
+        if (ownerSelectedByParentIds && !skipParents && query.getNavigationJoins().isEmpty() && !query.getSelect().isAggregated()) {
             // parent ID is used to move result records under their container records
             columns.add(RdbmsColumn.builder()
-                    .partnerTable(container)
+                    .partnerTable(owner)
                     .columnName(StatementExecutor.ID_COLUMN_NAME)
-                    .alias(getParentIdColumnAlias(container))
+                    .alias(getParentIdColumnAlias(owner))
                     .build());
+        }
+    }
+
+    private void addOwnerAncestorJoins() {
+        for (EClass ancestor : ancestors.getOrDefault(owner, Collections.emptyList())) {
+            final String ancestorAlias = getOwnerPrefix() + owner.getAlias() + rdbmsBuilder.getAncestorPostfix(ancestor);
+            if (joins.stream().noneMatch(j -> Objects.equals(j.getAlias(), ancestorAlias))) {
+                joins.add(RdbmsTableJoin.builder()
+                        .tableName(rdbmsBuilder.getTableName(ancestor))
+                        .columnName(StatementExecutor.ID_COLUMN_NAME)
+                        .partnerTable(owner)
+                        .partnerColumnName(StatementExecutor.ID_COLUMN_NAME)
+                        .alias(ancestorAlias)
+                        .outer(true)
+                        .build());
+            }
         }
     }
 
@@ -326,7 +365,7 @@ public class RdbmsResultSet extends RdbmsField {
     }
 
     private void addFilterJoins(RdbmsBuilderContext resultSetBuilderContext) {
-        final boolean addJoinOfFilterFeature =
+        final boolean addJoinOfFilterFeature = owner != null ||
                 (query.getBase() != null &&
                         !(query.getBase() instanceof Select &&
                                 !(query.getContainer() instanceof SubSelectJoin) &&
@@ -630,8 +669,8 @@ public class RdbmsResultSet extends RdbmsField {
         newPrefixes.put(query.getSelect(), prefix);
         newPrefixes.putAll(query.getSelect().getAllJoins().stream()
                 .collect(Collectors.toMap(join -> join, join -> prefix)));
-        if (containerJoined) {
-            newPrefixes.put(query.getContainer(), prefix);
+        if (owner != null) {
+            newPrefixes.put(owner, prefix + getOwnerPrefix());
         }
 
         SqlConverterContext resultContext = converterContext.toBuilder()
@@ -646,6 +685,11 @@ public class RdbmsResultSet extends RdbmsField {
                                 .build()))
                 )
                 .collect(Collectors.toList());
+        if (isLateral()) {
+            enclosingOwnerAlias = prefixes.getOrDefault(owner, prefix) + owner.getAlias();
+            allConditions.add(prefix + getOwnerPrefix() + owner.getAlias() + "." + StatementExecutor.ID_COLUMN_NAME +
+                    " = " + enclosingOwnerAlias + "." + StatementExecutor.ID_COLUMN_NAME);
+        }
 
         final List<String> orderByAttributes = orderBys.stream()
                 .map(o -> o.toSql(converterContext))
