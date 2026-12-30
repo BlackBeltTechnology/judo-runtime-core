@@ -35,10 +35,11 @@ Construction-time state:
 4. Bound-operation instance whose `signedIdentifier.getProducedBy()` is not
    `exposedBy` a permitted actor throws `AccessDeniedException`
    (`ACCESS_DENIED_FOR_INSTANCE_OF_BOUND_OPERATION`).
-5. With a provider and a principal, every suitable `AuthenticationInterceptor`
-   gets `success(...)` — after the checks above, before the authorizers run.
-6. Each authorizer reporting `isSuitableForOperation` gets
+5. Each authorizer reporting `isSuitableForOperation` gets
    `authorize(actorFqName, publicActors, signedIdentifier, operation)`.
+6. With a provider and a principal, every suitable `AuthenticationInterceptor`
+   gets `success(...)` — last, only when no check and no authorizer rejected the
+   call. See JNG-6509.
 
 Every rejection carries a `ValidationResult` at `Level.ERROR`; a normal return
 means the call is permitted.
