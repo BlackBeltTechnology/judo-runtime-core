@@ -52,6 +52,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -92,6 +93,18 @@ class JudoFileStoreModuleTest {
         final DataSource database = new HsqldbDataSourceProvider().get();
         uploadsAndDownloadsAlsoAfterARestart(FileStoreType.RDBMS, database);
         assertChangeSetOfKaraf(database);
+    }
+
+    /** In Turkish the capital letter of i is not I. */
+    @Test
+    void nameOfTheTableDoesNotDependOnTheLanguage() throws Exception {
+        final Locale before = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr"));
+        try {
+            hsqldb();
+        } finally {
+            Locale.setDefault(before);
+        }
     }
 
     @Test

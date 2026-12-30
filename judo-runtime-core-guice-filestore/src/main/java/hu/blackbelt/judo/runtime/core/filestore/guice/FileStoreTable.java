@@ -36,7 +36,6 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.Locale;
 
 /**
  * Creates the table of the files with the change log of {@code filestore-rdbms}. Name of the change log and parameters
@@ -55,7 +54,7 @@ final class FileStoreTable {
         try (URLClassLoader loader = new URLClassLoader(new URL[]{jar}, null); Connection connection = dataSource.getConnection()) {
             final Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(connection));
             final Liquibase liquibase = new Liquibase(CHANGE_LOG, new ClassLoaderResourceAccessor(loader), database);
-            liquibase.setChangeLogParameter("table-name", table.toUpperCase(Locale.ROOT));
+            liquibase.setChangeLogParameter("table-name", table);
             liquibase.update(new Contexts(), new LabelExpression());
         } catch (IOException | SQLException | LiquibaseException e) {
             throw new IllegalStateException("Could not create the table of the file store " + table, e);

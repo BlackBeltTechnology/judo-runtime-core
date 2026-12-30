@@ -41,6 +41,7 @@ import org.apache.sling.commons.mime.MimeTypeService;
 
 import javax.sql.DataSource;
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * File store of an application: {@link FileStoreService}, issuer and validator of the upload and download tokens, and the
@@ -137,7 +138,8 @@ public class JudoFileStoreModule extends AbstractModule {
 
     private Provider<FileStoreService> rdbms(final Provider<MimeTypeService> mimeTypes, final Provider<DataSource> dataSource) {
         return () -> {
-            final String table = "STORE_" + configuration.getName();
+            // here and not in the two users: one of them converts with the language of the JVM
+            final String table = ("STORE_" + configuration.getName()).toUpperCase(Locale.ROOT);
             FileStoreTable.createIfMissing(dataSource.get(), table);
             return new RdbmsFileStoreService(dataSource.get(), mimeTypes.get(), protocol(), table);
         };
