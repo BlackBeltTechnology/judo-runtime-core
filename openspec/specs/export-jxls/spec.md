@@ -86,6 +86,11 @@ During payload transformation, `JxlExportUtil` SHALL unwrap `Optional` values, u
 - **WHEN** `JxlExportUtil.createExcelExport()` is invoked
 - **THEN** an XLSX workbook is written with a sheet containing only the header row and no data rows
 
+#### Scenario: More attributes than letters
+- **GIVEN** a type with 40 attributes, all of them exported
+- **WHEN** a list with records is exported
+- **THEN** all 40 columns SHALL contain the title and the values of their attribute
+
 ### Requirement: Excel export to InputStream
 `JxlExportUtil.createExcelExportToInputStream()` SHALL produce the same XLSX content as `createExcelExport()` but additionally return an `InputStream` for streaming the result, and optionally write to a provided `OutputStream`.
 
