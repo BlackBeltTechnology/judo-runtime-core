@@ -128,6 +128,7 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.query.translators.TimestampCompa
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.translators.TimestampConstantTranslator;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.translators.Translator;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.translators.UndefinedComparisonTranslator;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.ContainerReferenceUtil;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.RdbmsAliasUtil;
 import hu.blackbelt.judo.tatami.asm2query.Context;
 import hu.blackbelt.judo.runtime.core.query.QueryFactory;
@@ -492,7 +493,8 @@ public class SelectStatementExecutor extends StatementExecutor {
 
             Collection<Serializable> instanceIds;
             final Collection<Serializable> parentIds;
-            final boolean useIdsAsParents = !(query.getNavigationJoins().isEmpty() && !queryFactory.isStaticReference(reference));
+            final boolean useIdsAsParents = !(query.getNavigationJoins().isEmpty() && !queryFactory.isStaticReference(reference)) ||
+                    ContainerReferenceUtil.usesContainerWithoutNavigation(query);
 
             if (useIdsAsParents) {
                 instanceIds = null;
@@ -603,7 +605,8 @@ public class SelectStatementExecutor extends StatementExecutor {
 
             Collection<Serializable> instanceIds;
             final Collection<Serializable> parentIds;
-            final boolean useIdsAsParents = !(query.getNavigationJoins().isEmpty() && !queryFactory.isStaticReference(reference));
+            final boolean useIdsAsParents = !(query.getNavigationJoins().isEmpty() && !queryFactory.isStaticReference(reference)) ||
+                    ContainerReferenceUtil.usesContainerWithoutNavigation(query);
             if (useIdsAsParents) {
                 instanceIds = null;
                 parentIds = ids;

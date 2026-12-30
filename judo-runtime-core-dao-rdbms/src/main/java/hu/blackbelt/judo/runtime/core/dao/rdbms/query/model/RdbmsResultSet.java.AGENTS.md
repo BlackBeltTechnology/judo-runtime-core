@@ -58,3 +58,5 @@ entity attributes by `getSourceAttribute()`. A trailing `RdbmsOrderBy` on
   affect already-rendered SQL.
 - `count` suppresses the select list entirely, so a counting result set must not be reused
   to read column values.
+
+Container (`self`) used only by filter: joined once by `IN (:parentIds)`, parent ID column added. See change: self-in-static-collection-filter
