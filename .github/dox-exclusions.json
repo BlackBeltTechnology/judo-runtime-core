@@ -1,0 +1,114 @@
+[
+  {
+    "path": "judo-runtime-core-accessmanager-api/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-accessmanager/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-dao-core/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-dao-rdbms-hsqldb/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-dao-rdbms-liquibase/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-dao-rdbms-postgresql/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-dao-rdbms/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-dispatcher/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-export-jxls/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-guice-cxf/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-guice-hsqldb/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-guice-jetty/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-guice-keycloak/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-guice-postgresql/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-guice-testkit/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-guice/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-jackson/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-jaxrs-cxf-server/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-jaxrs-cxf/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-jaxrs/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-query/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-security-keycloak-cxf/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-security-keycloak/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-security/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-spring-hsqldb/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-spring-postgresql/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-spring/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  },
+  {
+    "path": "judo-runtime-core-validator/src/main/resources/claude",
+    "reason": "Vendored assistant payload, packaged as a product artifact"
+  }
+]
