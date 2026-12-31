@@ -165,7 +165,7 @@ public class CxfJaxrsServerProvider implements Provider<CxfJaxrsServerProvider.S
             jaxrsServerFactoryBean.getFeatures().removeIf(f -> f instanceof MetricsFeature);
         }
         if (loggingEnabled) {
-            jaxrsServerFactoryBean.getFeatures().add(new LoggingFeature());
+            jaxrsServerFactoryBean.getFeatures().add(HeaderMaskingEventSender.loggingFeature());
         } else {
             jaxrsServerFactoryBean.getFeatures().removeIf(f -> f instanceof LoggingFeature);
         }
