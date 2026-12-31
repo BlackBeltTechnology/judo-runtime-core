@@ -153,7 +153,7 @@ log.info("Current actor: {}", actor.map(EClass::getName).orElse("NONE"));
 **Checklist**:
 1. Check interceptor registration order
 2. Verify `async()` flag if timing issues
-3. Check `terminateOnException()` behavior
+3. An exception of a synchronous interceptor ends the call; look for `Async interceptor ... failed` in the log for `async()` ones
 4. Add logging to interceptor methods
 
 ```java
