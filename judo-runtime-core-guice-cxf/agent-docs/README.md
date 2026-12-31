@@ -77,7 +77,7 @@ The module configures these components via Guice multibinders:
 - `CrossOriginResourceSharingFilter` - CORS handling
 - `ClientExceptionMapper` - Client exception mapping
 - `PayloadMessageBodyWriter` - Payload serialization
-- `JacksonJaxbJsonProvider` - JSON serialization
+- `JacksonXmlBindJsonProvider` - JSON serialization
 - `ISO8601DateParamHandler` - Date parameter parsing
 - `SetDefaultContentTypePreMatchContainerRequestFilter` - Content-type defaults
 

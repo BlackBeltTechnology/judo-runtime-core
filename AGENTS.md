@@ -198,9 +198,9 @@ mvn -Pgenerate-github-asciidoc-diagrams
 | DI | Google Guice | 5.1.0 |
 | DI | Spring Framework | 6.2.7 |
 | DI | Spring Boot | 3.5.0 |
-| Web | Apache CXF | 3.6.2 |
-| Web | Jetty | 10.0.24 |
-| Web | Jakarta WS-RS API | 2.1.6 |
+| Web | Apache CXF | 4.2.5 |
+| Web | Jetty (EE 10 servlet modules) | 12.1.14 |
+| Web | Jakarta WS-RS API | 4.0.0 |
 | Persistence | PostgreSQL Driver | 42.7.7 |
 | Persistence | HSQLDB | 2.6.1 |
 | Persistence | HikariCP | 5.0.0 |

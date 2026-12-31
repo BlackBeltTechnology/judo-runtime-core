@@ -3,7 +3,7 @@ package hu.blackbelt.judo.runtime.core.guice;
 import com.google.inject.AbstractModule;
 import com.google.inject.multibindings.Multibinder;
 
-import javax.ws.rs.core.Application;
+import jakarta.ws.rs.core.Application;
 
 public class CalcModule extends AbstractModule {
 
