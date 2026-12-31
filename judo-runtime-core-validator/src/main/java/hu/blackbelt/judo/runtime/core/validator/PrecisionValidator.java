@@ -30,8 +30,10 @@ import org.eclipse.emf.ecore.EStructuralFeature;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -67,7 +69,7 @@ public class PrecisionValidator implements Validator {
         if (value instanceof Number) {
             if (value instanceof Float) {
                 validationResults.addAll(validateDecimal(instance, feature, context, precision, scale,
-                        new BigDecimal(new DecimalFormat("########.########").format(Double.valueOf(Float.toString((Float) value))))));
+                        new BigDecimal(new DecimalFormat("########.########", DecimalFormatSymbols.getInstance(Locale.ROOT)).format(Double.valueOf(Float.toString((Float) value))))));
             } else if (value instanceof Double) {
                 validationResults.addAll(validateDecimal(instance, feature, context, precision, scale, BigDecimal.valueOf((Double) value)));
             } else if (value instanceof Short) {
