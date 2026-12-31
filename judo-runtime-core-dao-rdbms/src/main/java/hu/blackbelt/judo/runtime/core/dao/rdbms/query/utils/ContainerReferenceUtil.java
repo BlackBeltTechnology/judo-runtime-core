@@ -61,7 +61,9 @@ public class ContainerReferenceUtil {
     public static Optional<Node> getReferencedOwner(final SubSelect query) {
         final Set<Node> outerNodes = getOuterNodes(query);
         final Stream<? extends EObject> filtersAndOrderings = startsFromAllRecords(query, outerNodes)
-                ? Stream.concat(query.getFilters().stream(), query.getOrderBys().stream())
+                ? Stream.concat(
+                        Stream.concat(query.getFilters().stream(), query.getOrderBys().stream()),
+                        query.getNavigationJoins().stream().flatMap(j -> Stream.concat(j.getFilters().stream(), j.getOrderBys().stream())))
                 : Stream.empty();
         final Stream<? extends EObject> aggregatedFeatures = query.getSelect().isAggregated()
                 ? query.getSelect().getFeatures().stream()
@@ -102,6 +104,17 @@ public class ContainerReferenceUtil {
     }
 
     /**
+     * Check that a subselect uses its container anywhere in its navigation.
+     */
+    public static boolean usesContainer(final SubSelect query) {
+        final Node container = query.getContainer();
+        return container != null &&
+                Stream.of(query.getFilters(), query.getOrderBys(), query.getJoins())
+                        .flatMap(Collection::stream)
+                        .anyMatch(n -> !getReferencedNodes((EObject) n, Set.of(container)).isEmpty());
+    }
+
+    /**
      * Check that the ordering of a subselect uses its container, so records can have a different order for each container.
      */
     public static boolean usesContainerInOrdering(final SubSelect query) {
@@ -109,6 +122,14 @@ public class ContainerReferenceUtil {
         return container != null &&
                 Stream.concat(query.getOrderBys().stream(), query.getNavigationJoins().stream().flatMap(j -> j.getOrderBys().stream()))
                         .anyMatch(o -> !getReferencedNodes(o, Set.of(container)).isEmpty());
+    }
+
+    /**
+     * Check that a subselect navigates from all records of a type, i.e. {@code M::Box!filter(x | x.color == 'RED').balls}. The
+     * first record of such a navigation is not an outer record, and the filters of the subselect belong to that first record.
+     */
+    public static boolean navigatesFromAllRecords(final SubSelect query) {
+        return !query.getNavigationJoins().isEmpty() && startsFromAllRecords(query, getOuterNodes(query));
     }
 
     private static boolean startsFromAllRecords(final SubSelect query, final Set<Node> outerNodes) {

@@ -138,6 +138,17 @@ The DAO SHALL support navigating from a source entity to its referenced instance
 - **WHEN** `AbstractRdbmsDAO.updateNavigationInstanceAt()` or `deleteNavigationInstanceAt()` is called
 - **THEN** the system SHALL verify the target payload exists in the navigation results before performing the operation, throwing `IllegalArgumentException` otherwise
 
+#### Scenario: Navigation from all records of a type
+- **GIVEN** a derived member that navigates from all records of a type, i.e. `M::Box!filter(x | x.color == 'RED').balls`
+- **WHEN** it is read for several owners, listed, paged, counted or used in an aggregation
+- **THEN** the filter SHALL be applied to the first record of the navigation, and the result SHALL be the same for every owner unless the expression uses `self`
+- **AND** a record SHALL be listed once, even if several first records lead to it
+
+#### Scenario: Navigation from all records without an owner
+- **GIVEN** a derived relation that navigates from all records and does not use `self`
+- **WHEN** it is queried without an owner identifier
+- **THEN** the system SHALL return the result of the expression
+
 ### Requirement: Static Feature Enrichment
 The DAO SHALL enrich query results with static features from unmapped transfer object supertypes.
 
