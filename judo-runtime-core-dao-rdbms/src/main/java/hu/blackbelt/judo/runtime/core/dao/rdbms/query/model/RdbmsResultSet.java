@@ -883,7 +883,8 @@ public class RdbmsResultSet extends RdbmsField {
     }
 
     private String getOrderBy(List<String> orderByAttributes) {
-        if (!group && !query.getSelect().isAggregated() && !orderByAttributes.isEmpty()) {
+        // a count has a single row, databases reject sort keys that are not aggregated
+        if (!count && !group && !query.getSelect().isAggregated() && !orderByAttributes.isEmpty()) {
             return "\nORDER BY " + String.join(", ", orderByAttributes);
         }
         return "";

@@ -92,6 +92,11 @@ The DAO SHALL support retrieving entities by identifier, retrieving all instance
 - **WHEN** `AbstractRdbmsDAO.count(EClass, QueryCustomizer)` is called
 - **THEN** the system SHALL return the total count of matching entities
 
+#### Scenario: Count a sorted relation
+- **GIVEN** a derived relation whose getter expression is sorted
+- **WHEN** its records are counted, with or without a filter
+- **THEN** the system SHALL ignore the ordering and return the number of the listed records
+
 #### Scenario: Get all entities of a type
 - **GIVEN** a valid `EClass`
 - **WHEN** `AbstractRdbmsDAO.getAllOf(EClass)` is called
