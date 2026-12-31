@@ -68,7 +68,7 @@ all 31 modules; `-DskipModules=true` builds the parent alone.
 | `judo-runtime-core-accessmanager` | Bundle. Default decision engine implementing that contract per generated behaviour. |
 | `judo-runtime-core-security` | Bundle. Actor/token/claim abstractions and the identifier-to-actor resolution the dispatcher relies on; identity-provider-neutral. |
 | `judo-runtime-core-security-keycloak` | Bundle. Realises the security abstractions against a Keycloak realm driven by the keycloak metamodel, with resilience4j-guarded admin calls. |
-| `judo-runtime-core-security-keycloak-cxf` | Bundle. Binds the Keycloak adapter into the CXF request pipeline so a JAX-RS call arrives already authenticated. |
+| `judo-runtime-core-security-keycloak-cxf` | Bundle. Checks Keycloak access tokens in the CXF request pipeline so a JAX-RS call arrives already authenticated. |
 | `judo-runtime-core-jaxrs-cxf-server` | Bundle. CXF JAX-RS server bootstrap — publishes the model-derived endpoints on a CXF frontend with HTTP transport. |
 | `judo-runtime-core-component` | Jar. Annotation processor turns OSGi annotations of an application into plain Java and a Guice module; small runtime connects, starts and stops these components without OSGi. |
 | `judo-runtime-core-jackson` | Bundle. JSON codec for runtime payloads: serializers/deserializers for JUDO types plus the JSR-310/JSR-353/JDK8 datatype registrations. |

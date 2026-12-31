@@ -6,34 +6,46 @@ The security-keycloak-cxf module integrates Keycloak OAuth2/OpenID Connect authe
 ## Architecture
 
 ### Key Classes
-- `KeycloakLoginInterceptor` -- a CXF `AbstractPhaseInterceptor<Message>` running in the `UNMARSHAL` phase. It extracts the actor type via `RealmExtractor`, obtains the Keycloak realm from ASM annotations, verifies the Bearer token using Keycloak's `AdapterTokenVerifier`, maps token claims to actor attributes via `TransformationTraceService` attribute bindings, and sets the CXF `SecurityContext` with a `JudoPrincipal`.
+- `KeycloakLoginInterceptor` -- a CXF `AbstractPhaseInterceptor<Message>` running in the `UNMARSHAL` phase. It extracts the actor type via `RealmExtractor`, obtains the Keycloak realm from ASM annotations, verifies the Bearer token with `KeycloakTokenVerifier`, maps token claims to actor attributes via `TransformationTraceService` attribute bindings, and sets the CXF `SecurityContext` with a `JudoPrincipal`.
+- `KeycloakTokenVerifier` -- checks the access tokens of one realm with `jose4j`: RSA signature with a current key of the realm, issuer, subject, type `Bearer`, expiration time.
+- `RealmKeys` -- issuer and signing keys of one realm, with limited requests to Keycloak.
 - `KeycloakSecurityContext` -- implements CXF `SecurityContext`, holding the `JudoPrincipal` and implementing `isUserInRole` by comparing the role to the `azp` (authorized party) claim from the access token.
 
 ### Integration Points
 - Depends on `RealmExtractor` (from security module) for actor type extraction.
 - Depends on `OpenIdConfigurationProvider` (from security module) for the Keycloak server URL.
 - Depends on `TransformationTraceService` for mapping Keycloak `AttributeBinding` to ASM actor attributes.
-- Uses Keycloak Java adapter (`KeycloakDeploymentBuilder`, `AdapterTokenVerifier`) for token verification.
+- Reads issuer and signing keys of the realm from Keycloak. No Keycloak libraries are used.
 
 ## Requirements
 
 ### Requirement: Bearer Token Extraction and Verification
-`KeycloakLoginInterceptor` SHALL extract the Bearer token from the HTTP Authorization header, verify it against the Keycloak deployment, and establish a security context.
+`KeycloakLoginInterceptor` SHALL extract the Bearer token from the HTTP Authorization header, verify it with the keys of the realm, and establish a security context.
 
 #### Scenario: Successful token verification
 - **GIVEN** an HTTP request with a valid `Authorization: Bearer <token>` header targeting a realm-protected actor endpoint
 - **WHEN** `handleMessage` is called
-- **THEN** the token is verified via `AdapterTokenVerifier.verifyToken`, token claims are mapped to actor attributes, and a `KeycloakSecurityContext` with a `JudoPrincipal` is set on the CXF message
+- **THEN** the token is verified, token claims are mapped to actor attributes, and a `KeycloakSecurityContext` with a `JudoPrincipal` is set on the CXF message
 
 #### Scenario: Expired token
 - **GIVEN** an HTTP request with an expired Bearer token
 - **WHEN** `handleMessage` is called
-- **THEN** a `TokenNotActiveException` is caught and an `AuthenticationRequiredException` is thrown with code `ACCESS_TOKEN_EXPIRED`
+- **THEN** an `AuthenticationRequiredException` is thrown with code `ACCESS_TOKEN_EXPIRED`
 
 #### Scenario: Invalid or tampered token
 - **GIVEN** an HTTP request with an invalid Bearer token
 - **WHEN** `handleMessage` is called
-- **THEN** a `VerificationException` or `JWSInputException` is caught and an `AuthenticationException` is thrown with message "Authentication failed"
+- **THEN** an `AuthenticationException` is thrown with message "Authentication failed"
+
+#### Scenario: New signing key
+- **GIVEN** the realm gets a new signing key while the application is running
+- **WHEN** a request has a token signed with it
+- **THEN** the token is accepted without a restart
+
+#### Scenario: Many tokens with unknown keys
+- **WHEN** many requests have tokens with unknown keys
+- **THEN** Keycloak is asked for its keys at most once in 10 seconds, also if it does not answer (once in a second as long as no key is known)
+- **AND** requests with known keys do not wait for a request of another thread
 
 #### Scenario: Missing authorization header
 - **GIVEN** an HTTP request without an Authorization header targeting a realm-protected endpoint
