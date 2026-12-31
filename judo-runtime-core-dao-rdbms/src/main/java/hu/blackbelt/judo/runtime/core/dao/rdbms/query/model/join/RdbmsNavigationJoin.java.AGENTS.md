@@ -7,3 +7,5 @@ Renders a navigation `SubSelect` as a `SELECT DISTINCT` derived table joined int
 **Contracts** ctor `checkArgument`s null base / empty navigation joins; only the last navigation join's orderBys reach `exposedOrderBys`; `subFeatures` carries base id column under `RdbmsAliasUtil.getParentIdColumnAlias(query.getContainer())`.
 
 Object selector uses container (`self`): container joined by `IN (:parentIds)`, parent ID comes from it, not from base. See change: self-in-static-collection-filter
+
+Navigation from all records: subselect filters apply to first record as `EXISTS`; `joinedOwner` gives parent ID, first record ID never does. Owner is first table in `FROM`: HSQLDB 2.7.3 evaluates outer join in `EXISTS` wrong if it refers to joined table. See change: JNG-6523
