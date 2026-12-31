@@ -380,7 +380,8 @@ public class RdbmsResultSet extends RdbmsField {
 
         joins.add(navigationJoin);
 
-        if (owner != null && ContainerReferenceUtil.navigatesFromAllRecords(query)) {
+        if (owner != null && (ContainerReferenceUtil.navigatesFromAllRecords(query) ||
+                ContainerReferenceUtil.usesOtherOuterRecordInNavigation(query))) {
             conditions.add(RdbmsFunction.builder()
                     .pattern("{0} = {1}")
                     .parameter(RdbmsColumn.builder()
@@ -724,6 +725,8 @@ public class RdbmsResultSet extends RdbmsField {
         newPrefixes.put(query.getSelect(), prefix);
         newPrefixes.putAll(query.getSelect().getAllJoins().stream()
                 .collect(Collectors.toMap(join -> join, join -> prefix)));
+        // nested queries of sort keys refer to the listed record
+        query.getOrderBys().forEach(o -> newPrefixes.put(o, prefix));
         if (owner != null) {
             newPrefixes.put(owner, prefix + getOwnerPrefix());
         }
@@ -757,7 +760,7 @@ public class RdbmsResultSet extends RdbmsField {
         }
 
         final List<String> orderByAttributes = orderBys.stream()
-                .map(o -> o.toSql(converterContext))
+                .map(o -> o.toSql(resultContext))
                 .collect(Collectors.toList());
 
         boolean multiplePaths = false;

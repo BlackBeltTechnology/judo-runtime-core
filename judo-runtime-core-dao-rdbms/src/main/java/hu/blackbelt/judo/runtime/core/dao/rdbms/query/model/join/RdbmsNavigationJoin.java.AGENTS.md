@@ -11,3 +11,5 @@ Object selector uses container (`self`): container joined by `IN (:parentIds)`, 
 Navigation from all records: subselect filters apply to first record as `EXISTS`; `joinedOwner` gives parent ID, first record ID never does. Owner is first table in `FROM`: HSQLDB 2.7.3 evaluates outer join in `EXISTS` wrong if it refers to joined table. See change: JNG-6523
 
 Aggregations of sort key include calculated ones (`count() * -1`), see `OrderingUtil`. See change: JNG-6563
+
+Aggregation in lambda uses `self` (`usesOtherOuterRecordInNavigation`): owner joined, result set is LATERAL. See change: JNG-6565 Prefix of `OrderBy` nodes set for nested queries of sort keys. See change: JNG-6568

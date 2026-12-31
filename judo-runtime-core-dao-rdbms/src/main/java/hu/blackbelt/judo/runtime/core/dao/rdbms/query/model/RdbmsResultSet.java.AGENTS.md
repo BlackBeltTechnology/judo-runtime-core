@@ -68,3 +68,5 @@ Navigation from all records: subselect filters skipped here, aggregation joined 
 `count`: no `ORDER BY`, databases reject sort keys that are not aggregated. See change: JNG-6554
 
 Ordering of all records: aggregations of sort key (`OrderingUtil.getAggregations`) joined, partner by `ContainerReferenceUtil.getAggregationPartner`. See change: JNG-6563
+
+`toSql`: prefix of `OrderBy` nodes set, nested query of sort key (`exists`) is tied to listed record. See change: JNG-6568

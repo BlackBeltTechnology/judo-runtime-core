@@ -103,7 +103,8 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
         fromAllRecords = ContainerReferenceUtil.navigatesFromAllRecords(query);
         final boolean ownersSelectedByParentIds = fromAllRecords && query.getContainer() != null && Objects.equals(parentIdFilterQuery, query);
         joinedOwner = ownersSelectedByParentIds ? query.getContainer()
-                : fromAllRecords ? ContainerReferenceUtil.getReferencedOwner(query).orElse(null) : null;
+                : fromAllRecords || ContainerReferenceUtil.usesOtherOuterRecordInNavigation(query)
+                        ? ContainerReferenceUtil.getReferencedOwner(query).orElse(null) : null;
         if (joinedOwner != null) {
             // the first record of the navigation is not the owner, both are needed; the owner has to be the first table because
             // HSQLDB evaluates outer joins of an EXISTS condition incorrectly if they refer to a joined table
@@ -378,6 +379,9 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
         newPrefixes.putAll(query.getNavigationJoins().stream()
                 .collect(Collectors.toMap(join -> join, join -> subSelectJoinPrefix)));
 
+
+        // nested queries of sort keys refer to the record of the navigation
+        query.getNavigationJoins().forEach(join -> join.getOrderBys().forEach(o -> newPrefixes.put(o, subSelectJoinPrefix)));
 
         SqlConverterContext subSelectSqlConverterContext = converterContext.toBuilder()
                 .prefix(subSelectJoinPrefix)
