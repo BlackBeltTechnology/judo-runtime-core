@@ -21,6 +21,7 @@ package hu.blackbelt.judo.runtime.core.security.keycloak.cxf;
  */
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.util.RawValue;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -52,9 +53,13 @@ class TestRealm implements AutoCloseable {
     static final String ISSUER = "https://public.example.com/auth/realms/r";
 
     final KeyPair signingKey = rsa();
-    final AtomicInteger keyRequests = new AtomicInteger();
+    /** Each time the keys are read, the configuration is read first. */
+    final AtomicInteger requests = new AtomicInteger();
     volatile boolean available = true;
     volatile long delayMillis;
+    volatile boolean dripping;
+    volatile String issuer = ISSUER;
+    volatile String keysAnswer;
 
     private final List<Map<String, Object>> keys = new CopyOnWriteArrayList<>();
     private final HttpServer server;
@@ -63,11 +68,13 @@ class TestRealm implements AutoCloseable {
     TestRealm() throws IOException {
         addKey("k1", signingKey, "sig", "RS256");
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/auth/realms/r/.well-known/openid-configuration", exchange -> answer(exchange, Map.of(
-                "issuer", ISSUER, "jwks_uri", serverUrl() + "/realms/r/protocol/openid-connect/certs")));
+        server.createContext("/auth/realms/r/.well-known/openid-configuration", exchange -> {
+            requests.incrementAndGet();
+            answer(exchange, Map.of(
+                "issuer", issuer, "jwks_uri", serverUrl() + "/realms/r/protocol/openid-connect/certs"));
+        });
         server.createContext("/auth/realms/r/protocol/openid-connect/certs", exchange -> {
-            keyRequests.incrementAndGet();
-            answer(exchange, Map.of("keys", new ArrayList<>(keys)));
+            answer(exchange, keysAnswer != null ? new RawValue(keysAnswer) : Map.of("keys", new ArrayList<>(keys)));
         });
         server.createContext("/auth/realms/other", exchange -> {
             answer(exchange, Map.of("error", "Realm does not exist"));
@@ -183,7 +190,16 @@ class TestRealm implements AutoCloseable {
         }
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(available ? 200 : 503, body.length);
-        exchange.getResponseBody().write(body);
+        for (int i = 0; dripping && i < body.length - 1; i++) {
+            exchange.getResponseBody().write(body, i, 1);
+            exchange.getResponseBody().flush();
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException ex) {
+                return;
+            }
+        }
+        exchange.getResponseBody().write(body, dripping ? body.length - 1 : 0, dripping ? 1 : body.length);
         exchange.close();
     }
 

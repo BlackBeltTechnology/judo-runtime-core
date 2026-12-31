@@ -119,16 +119,9 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
                     // username is added to token as preferred_username by Keycloak
                     final EAttribute usernameClaim = mapping.get("username");
                     if (usernameClaim != null && "USERNAME".equals(AsmUtils.getExtensionAnnotationValue(usernameClaim, "claim", true).orElse("-"))) {
-                        mapping.put("preferred_username", usernameClaim);
+                        mapping.put(USERNAME_CLAIM, usernameClaim);
                     }
-                    // a mapped attribute wins over another claim that has the name of the attribute
-                    final Map<String, Object> attributes = new HashMap<>(token);
-                    attributes.keySet().removeAll(mapping.keySet());
-                    token.forEach((claim, value) -> {
-                        if (mapping.containsKey(claim)) {
-                            attributes.put(mapping.get(claim).getName(), value);
-                        }
-                    });
+                    final Map<String, Object> attributes = attributes(token, mapping);
 
                     final String resolvedClient = resolveClient((String) token.get(CLIENT_CLAIM));
 
@@ -157,6 +150,24 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
                 }
             }
         }
+    }
+
+    /**
+     * Claims by the name of the attribute they are mapped to, the other claims by their own name.
+     */
+    static Map<String, Object> attributes(final Map<String, Object> token, final EMap<String, EAttribute> mapping) {
+        final Map<String, Object> attributes = new HashMap<>(token);
+        attributes.keySet().removeAll(mapping.keySet());
+        token.forEach((claim, value) -> {
+            if (mapping.containsKey(claim)) {
+                attributes.put(mapping.get(claim).getName(), value);
+            }
+        });
+        // the actor has to be the user the principal is named after, also if the token has a claim "username"
+        if (mapping.containsKey(USERNAME_CLAIM) && token.containsKey(USERNAME_CLAIM)) {
+            attributes.put(mapping.get(USERNAME_CLAIM).getName(), token.get(USERNAME_CLAIM));
+        }
+        return attributes;
     }
 
     private static Optional<String> extractBearerToken(final HttpServletRequest httpServletRequest) {

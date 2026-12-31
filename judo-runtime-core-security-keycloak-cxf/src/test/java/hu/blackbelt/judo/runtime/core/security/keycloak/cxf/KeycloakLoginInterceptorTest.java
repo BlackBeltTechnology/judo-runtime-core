@@ -31,6 +31,9 @@ import org.apache.cxf.interceptor.security.AuthenticationException;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.message.MessageImpl;
 import org.apache.cxf.security.SecurityContext;
+import org.eclipse.emf.common.util.ECollections;
+import org.eclipse.emf.common.util.EMap;
+import org.eclipse.emf.ecore.EAttribute;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EPackage;
 import org.eclipse.emf.ecore.EcoreFactory;
@@ -40,6 +43,8 @@ import org.junit.jupiter.api.Test;
 
 import javax.servlet.http.HttpServletRequest;
 import java.lang.reflect.Proxy;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -129,6 +134,33 @@ class KeycloakLoginInterceptorTest {
         assertTrue(System.nanoTime() - start < 1_000_000_000L);
         assertTrue(otherRealm.isAlive());
         otherRealm.join();
+    }
+
+    @Test
+    void claimsAndAttributes() {
+        final EMap<String, EAttribute> mapping = ECollections.asEMap(new HashMap<>());
+        final EAttribute login = attribute("login");
+        mapping.put("username", login);
+        mapping.put("preferred_username", login);
+        mapping.put("_mail", attribute("email"));
+
+        final Map<String, Object> token = new LinkedHashMap<>();
+        token.put("preferred_username", "alice");
+        token.put("username", "root");
+        token.put("_mail", "mapped@example.com");
+        token.put("email", "claim@example.com");
+        token.put("azp", "client");
+        token.put("empty", null);
+
+        final Map<String, Object> expected = new HashMap<>(Map.of("login", "alice", "email", "mapped@example.com", "azp", "client"));
+        expected.put("empty", null);
+        assertEquals(expected, KeycloakLoginInterceptor.attributes(token, mapping));
+    }
+
+    private static EAttribute attribute(final String name) {
+        final EAttribute attribute = EcoreFactory.eINSTANCE.createEAttribute();
+        attribute.setName(name);
+        return attribute;
     }
 
     @Test

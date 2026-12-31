@@ -192,6 +192,7 @@ class KeycloakTokenVerifierTest {
     void removedSigningKey() throws Exception {
         verifier.verify(realm.token());
         realm.removeKeys();
+        realm.addKey("k2", rsa(), "sig", "RS256");
         seconds.addAndGet(RealmKeys.MAX_AGE_SECONDS - 1);
         verifier.verify(realm.token());
         seconds.addAndGet(1);
@@ -204,10 +205,10 @@ class KeycloakTokenVerifierTest {
         for (final boolean available : new boolean[]{true, false}) {
             realm.available = available;
             seconds.addAndGet(RealmKeys.MIN_SECONDS_BETWEEN_REQUESTS);
-            realm.keyRequests.set(0);
+            realm.requests.set(0);
 
             assertEquals(50, countRefused(parallel(50, this::unknownKey)));
-            assertEquals(1, realm.keyRequests.get(), "Keycloak available: " + available);
+            assertEquals(1, realm.requests.get(), "Keycloak available: " + available);
         }
     }
 
@@ -215,12 +216,12 @@ class KeycloakTokenVerifierTest {
     void slowKeycloakDoesNotBlock() throws Exception {
         verifier.verify(realm.token());
         realm.delayMillis = 4_000;
-        realm.keyRequests.set(0);
+        realm.requests.set(0);
         seconds.addAndGet(RealmKeys.MAX_AGE_SECONDS);
 
         final long start = System.nanoTime();
         final Future<List<Object>> forged = Executors.newSingleThreadExecutor().submit(() -> parallel(50, this::unknownKey));
-        while (realm.keyRequests.get() == 0) {
+        while (realm.requests.get() == 0) {
             Thread.sleep(10);
         }
         final long known = System.nanoTime();
@@ -229,7 +230,7 @@ class KeycloakTokenVerifierTest {
 
         assertEquals(50, countRefused(forged.get()));
         assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 8_000, "requests ran one after the other");
-        assertEquals(1, realm.keyRequests.get());
+        assertEquals(1, realm.requests.get());
     }
 
     @Test
@@ -247,12 +248,62 @@ class KeycloakTokenVerifierTest {
     void knownKeysAreKeptWhileKeycloakIsNotAvailable() throws Exception {
         verifier.verify(realm.token());
         realm.available = false;
-        realm.keyRequests.set(0);
+        realm.requests.set(0);
         for (int hour = 1; hour <= 3; hour++) {
             seconds.addAndGet(3600);
             assertEquals("admin", verifier.verify(realm.token()).get("preferred_username"));
-            assertEquals(hour, realm.keyRequests.get(), "Keycloak was asked");
+            assertEquals(hour, realm.requests.get(), "Keycloak was asked");
         }
+    }
+
+    @Test
+    void uselessAnswerDoesNotRemoveKeys() throws Exception {
+        verifier.verify(realm.token());
+        for (final String answer : List.of("{\"keys\":[]}", "{\"keys\":[null]}", "{\"keys\":[{\"kid\":\"k1\",\"kty\":\"RSA\"}]}", "{}", "[1]", "<html/>")) {
+            realm.keysAnswer = answer;
+            realm.requests.set(0);
+            seconds.addAndGet(RealmKeys.MAX_AGE_SECONDS);
+            assertEquals("admin", verifier.verify(realm.token()).get("preferred_username"), answer);
+            assertEquals(1, realm.requests.get(), answer);
+        }
+    }
+
+    @Test
+    void fewThreadsWaitForTheFirstKeys() throws Exception {
+        realm.delayMillis = 3_000;
+        final long start = System.nanoTime();
+        final AtomicLong slow = new AtomicLong();
+        parallel(50, () -> {
+            final long begin = System.nanoTime();
+            final Object result = unknownKey();
+            if (System.nanoTime() - begin > TimeUnit.SECONDS.toNanos(1)) {
+                slow.incrementAndGet();
+            }
+            return result;
+        });
+        // the thread that reads the keys, and the ones that wait for it
+        assertEquals(1 + RealmKeys.MAX_WAITING_THREADS, slow.get());
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 8_000);
+    }
+
+    @Test
+    void slowlyArrivingAnswerIsGivenUp() throws Exception {
+        verifier.verify(realm.token());
+        realm.dripping = true;
+        seconds.addAndGet(RealmKeys.MAX_AGE_SECONDS);
+        final long start = System.nanoTime();
+        assertEquals("admin", verifier.verify(realm.token()).get("preferred_username"));
+        final long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        assertTrue(millis > 4_000 && millis < 7_000, millis + " ms");
+    }
+
+    @Test
+    void changedIssuer() throws Exception {
+        verifier.verify(realm.token());
+        realm.issuer = "https://new.example.com/auth/realms/r";
+        seconds.addAndGet(RealmKeys.MAX_AGE_SECONDS);
+        assertThrows(InvalidTokenException.class, () -> verifier.verify(realm.token()));
+        assertEquals("admin", verifier.verify(realm.token("iss", realm.issuer)).get("preferred_username"));
     }
 
     @Test

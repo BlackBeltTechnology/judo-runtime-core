@@ -68,7 +68,7 @@ class KeycloakTokenVerifier {
                 .setRequireExpirationTime()
                 .setSkipDefaultAudienceValidation()
                 // the claims are checked after the signature, so the issuer is known here
-                .registerValidator((ErrorCodeValidator) context -> keys.getIssuer() != null && keys.getIssuer().equals(context.getJwtClaims().getIssuer())
+                .registerValidator((ErrorCodeValidator) context -> keys.isIssuer(context.getJwtClaims().getIssuer())
                         ? null
                         : new ErrorCodeValidator.Error(ErrorCodes.ISSUER_INVALID, "Not the issuer of the realm"))
                 .registerValidator((ErrorCodeValidator) context -> TOKEN_TYPE.equalsIgnoreCase(context.getJwtClaims().getStringClaimValue("typ"))
