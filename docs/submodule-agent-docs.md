@@ -275,7 +275,7 @@ Guide for creating custom operation interceptors in JUDO applications.
 
 ## What is an Interceptor?
 
-Interceptors allow you to hook into any operation (CRUD, scripts, SDK methods) to:
+Interceptors allow you to hook into behaviour calls (CRUD operations; not scripts and SDK methods) to:
 - Transform input before execution
 - React to results after execution  
 - Run async side-effects (webhooks, notifications)
@@ -320,7 +320,8 @@ public interface OperationCallInterceptor {
     // Optional: Run on separate thread, outside transaction
     default boolean async() { return false; }
     
-    // Optional: Stop execution if this interceptor throws
+    // Has no effect: an exception ends the call, except in an async interceptor
+    @Deprecated
     default boolean terminateOnException() { return true; }
     
     // Optional: Skip the original DAO call entirely
@@ -450,7 +451,7 @@ and provides extension points for interceptors and variable resolution.
 ## Key Concepts
 
 - **Operations**: CRUD behaviors, scripts, SDK implementations
-- **Interceptors**: Pre/post hooks for any operation
+- **Interceptors**: Pre/post hooks for behaviour calls (not scripts and SDK methods)
 - **Variable Resolvers**: Provide context variables (user, timestamp, etc.)
 - **Behaviours**: Built-in CRUD operations (create, update, delete, list, etc.)
 
@@ -458,7 +459,7 @@ and provides extension points for interceptors and variable resolution.
 
 | Interface | Purpose |
 |-----------|---------|
-| `OperationCallInterceptor` | Hook into any operation |
+| `OperationCallInterceptor` | Hook into behaviour calls (not scripts and SDK methods) |
 | `OperationCallInterceptorProvider` | Provide multiple interceptors |
 | `ActorResolver` | Resolve current user/actor |
 | `VariableResolverManager` | Manage context variables |
@@ -472,7 +473,7 @@ and provides extension points for interceptors and variable resolution.
 
 ## OperationCallInterceptor
 
-**Purpose**: Hook into any operation for pre/post processing
+**Purpose**: Hook into behaviour calls (not scripts and SDK methods) for pre/post processing
 
 **Interface**: `hu.blackbelt.judo.runtime.core.dispatcher.OperationCallInterceptor`
 
