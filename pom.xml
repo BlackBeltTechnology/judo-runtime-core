@@ -57,10 +57,10 @@
 
         <!-- Model versions -->
         <judo-meta-rdbms-version>1.0.2.20261230_012819_0aaba743_develop</judo-meta-rdbms-version>
-        <judo-rdbms-schema-version>1.0.0.20261230_014010_c7890197_develop</judo-rdbms-schema-version>
+        <judo-rdbms-schema-version>1.0.0.20261231_090451_e024c4cb_develop</judo-rdbms-schema-version>
         <judo-meta-asm-version>1.1.4.20261230_011345_04b9c96f_develop</judo-meta-asm-version>
-        <judo-meta-expression-version>1.0.5.20261230_011827_cee9459e_develop</judo-meta-expression-version>
-        <judo-meta-expression-asm-version>1.0.5.20261230_012256_f1e75290_develop</judo-meta-expression-asm-version>
+        <judo-meta-expression-version>1.0.5.20261230_215730_8138bf7b_develop</judo-meta-expression-version>
+        <judo-meta-expression-asm-version>1.0.5.20261231_084702_7df98a93_develop</judo-meta-expression-asm-version>
         <judo-meta-measure-version>1.0.2.20261230_011353_812899a3_develop</judo-meta-measure-version>
         <judo-meta-liquibase-version>1.0.2.20261230_011601_58765216_develop</judo-meta-liquibase-version>
         <judo-meta-query-version>1.0.3.20261230_011609_a28235ca_develop</judo-meta-query-version>
@@ -71,11 +71,11 @@
         <judo-dispatcher-api-version>1.0.3.20261229_164132_1164d333_develop</judo-dispatcher-api-version>
         <judo-operation-utils-version>1.1.3.20261230_011707_cd3d66ef_develop</judo-operation-utils-version>
 
-        <judo-meta-psm-version>1.3.0.20261230_011340_a268d881_develop</judo-meta-psm-version>
-        <judo-tatami-base-version>1.1.6.20261230_013315_b803834a_develop</judo-tatami-base-version>
+        <judo-meta-psm-version>1.3.0.20261231_041517_686223cc_develop</judo-meta-psm-version>
+        <judo-tatami-base-version>1.1.6.20261231_085751_f3bc8a37_develop</judo-tatami-base-version>
 
         <mapper-version>1.0.4.20261229_164242_17c3f59e_develop</mapper-version>
-        <osgi-filestore-version>1.3.1.20261230_122219_15f2a398_develop</osgi-filestore-version>
+        <osgi-filestore-version>1.3.1.20261231_084509_ace3c577_develop</osgi-filestore-version>
         <osgi-i18n-version>1.1.0.20261228_151111_06b2294c_develop</osgi-i18n-version>
 
         <!-- Code Quality-->
