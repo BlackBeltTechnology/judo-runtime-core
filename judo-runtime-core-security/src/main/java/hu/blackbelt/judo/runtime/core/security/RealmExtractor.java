@@ -22,7 +22,7 @@ package hu.blackbelt.judo.runtime.core.security;
 
 import org.eclipse.emf.ecore.EClass;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Optional;
 
 /**

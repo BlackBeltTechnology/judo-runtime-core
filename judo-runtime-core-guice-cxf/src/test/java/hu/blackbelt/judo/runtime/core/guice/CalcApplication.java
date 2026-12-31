@@ -2,8 +2,8 @@ package hu.blackbelt.judo.runtime.core.guice;
 
 import com.google.inject.Inject;
 
-import javax.ws.rs.ApplicationPath;
-import javax.ws.rs.core.Application;
+import jakarta.ws.rs.ApplicationPath;
+import jakarta.ws.rs.core.Application;
 import java.util.Set;
 
 @ApplicationPath("Calc")

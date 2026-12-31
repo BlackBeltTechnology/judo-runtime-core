@@ -34,10 +34,10 @@
             <artifactId>filestore-servlet</artifactId>
             <version>${osgi-filestore-version}</version>
             <exclusions>
-                <!-- the web server has a newer one -->
+                <!-- the web server brings its own -->
                 <exclusion>
-                    <groupId>javax.servlet</groupId>
-                    <artifactId>servlet-api</artifactId>
+                    <groupId>jakarta.servlet</groupId>
+                    <artifactId>jakarta.servlet-api</artifactId>
                 </exclusion>
                 <exclusion>
                     <groupId>hu.blackbelt.osgi.utils</groupId>
@@ -50,10 +50,10 @@
             <artifactId>filestore-security</artifactId>
             <version>${osgi-filestore-version}</version>
             <exclusions>
-                <!-- the web server has a newer one -->
+                <!-- the web server brings its own -->
                 <exclusion>
-                    <groupId>javax.servlet</groupId>
-                    <artifactId>servlet-api</artifactId>
+                    <groupId>jakarta.servlet</groupId>
+                    <artifactId>jakarta.servlet-api</artifactId>
                 </exclusion>
                 <exclusion>
                     <groupId>hu.blackbelt.osgi.utils</groupId>
@@ -66,10 +66,10 @@
             <artifactId>filestore-filesystem</artifactId>
             <version>${osgi-filestore-version}</version>
             <exclusions>
-                <!-- the web server has a newer one -->
+                <!-- the web server brings its own -->
                 <exclusion>
-                    <groupId>javax.servlet</groupId>
-                    <artifactId>servlet-api</artifactId>
+                    <groupId>jakarta.servlet</groupId>
+                    <artifactId>jakarta.servlet-api</artifactId>
                 </exclusion>
                 <exclusion>
                     <groupId>hu.blackbelt.osgi.utils</groupId>
@@ -82,10 +82,10 @@
             <artifactId>filestore-rdbms</artifactId>
             <version>${osgi-filestore-version}</version>
             <exclusions>
-                <!-- the web server has a newer one -->
+                <!-- the web server brings its own -->
                 <exclusion>
-                    <groupId>javax.servlet</groupId>
-                    <artifactId>servlet-api</artifactId>
+                    <groupId>jakarta.servlet</groupId>
+                    <artifactId>jakarta.servlet-api</artifactId>
                 </exclusion>
                 <exclusion>
                     <groupId>hu.blackbelt.osgi.utils</groupId>
@@ -98,10 +98,10 @@
             <artifactId>filestore-s3</artifactId>
             <version>${osgi-filestore-version}</version>
             <exclusions>
-                <!-- the web server has a newer one -->
+                <!-- the web server brings its own -->
                 <exclusion>
-                    <groupId>javax.servlet</groupId>
-                    <artifactId>servlet-api</artifactId>
+                    <groupId>jakarta.servlet</groupId>
+                    <artifactId>jakarta.servlet-api</artifactId>
                 </exclusion>
                 <exclusion>
                     <groupId>hu.blackbelt.osgi.utils</groupId>

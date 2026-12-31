@@ -6,7 +6,7 @@
 |----------|-------|
 | **GroupId** | `hu.blackbelt.judo.runtime` |
 | **ArtifactId** | `judo-runtime-core-spring-hsqldb` |
-| **Version** | `1.0.6-SNAPSHOT` |
+| **Version** | `2.0.0-SNAPSHOT` |
 | **Packaging** | `jar` |
 
 ## Prerequisites
@@ -23,10 +23,10 @@ If you have built the project locally:
 
 ```bash
 # Find the JAR in your local Maven repository
-ls ~/.m2/repository/hu/blackbelt/judo/runtime/judo-runtime-core-spring-hsqldb/1.0.6-SNAPSHOT/
+ls ~/.m2/repository/hu/blackbelt/judo/runtime/judo-runtime-core-spring-hsqldb/2.0.0-SNAPSHOT/
 
 # Copy the JAR to your desired location
-cp ~/.m2/repository/hu/blackbelt/judo/runtime/judo-runtime-core-spring-hsqldb/1.0.6-SNAPSHOT/judo-runtime-core-spring-hsqldb-1.0.6-SNAPSHOT.jar ./
+cp ~/.m2/repository/hu/blackbelt/judo/runtime/judo-runtime-core-spring-hsqldb/2.0.0-SNAPSHOT/judo-runtime-core-spring-hsqldb-2.0.0-SNAPSHOT.jar ./
 ```
 
 ### Option 2: Using Maven Dependency Plugin
@@ -34,7 +34,7 @@ cp ~/.m2/repository/hu/blackbelt/judo/runtime/judo-runtime-core-spring-hsqldb/1.
 Download the artifact directly using Maven:
 
 ```bash
-mvn dependency:copy -Dartifact=hu.blackbelt.judo.runtime:judo-runtime-core-spring-hsqldb:1.0.6-SNAPSHOT -DoutputDirectory=./lib
+mvn dependency:copy -Dartifact=hu.blackbelt.judo.runtime:judo-runtime-core-spring-hsqldb:2.0.0-SNAPSHOT -DoutputDirectory=./lib
 ```
 
 ### Option 3: One-liner Download
@@ -42,7 +42,7 @@ mvn dependency:copy -Dartifact=hu.blackbelt.judo.runtime:judo-runtime-core-sprin
 Using Maven dependency:get plugin:
 
 ```bash
-mvn dependency:get -Dartifact=hu.blackbelt.judo.runtime:judo-runtime-core-spring-hsqldb:1.0.6-SNAPSHOT
+mvn dependency:get -Dartifact=hu.blackbelt.judo.runtime:judo-runtime-core-spring-hsqldb:2.0.0-SNAPSHOT
 ```
 
 ### Option 4: Add as Maven Dependency
@@ -53,7 +53,7 @@ Add to your project's `pom.xml`:
 <dependency>
     <groupId>hu.blackbelt.judo.runtime</groupId>
     <artifactId>judo-runtime-core-spring-hsqldb</artifactId>
-    <version>1.0.6-SNAPSHOT</version>
+    <version>2.0.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -69,7 +69,7 @@ To extract documentation from the JAR:
 
 ```bash
 # Extract agent-docs from the JAR
-unzip -j judo-runtime-core-spring-hsqldb-1.0.6-SNAPSHOT.jar "agent-docs/*" -d ./docs
+unzip -j judo-runtime-core-spring-hsqldb-2.0.0-SNAPSHOT.jar "agent-docs/*" -d ./docs
 ```
 
 ## Verification
@@ -78,13 +78,13 @@ Verify the installation by checking the JAR contents:
 
 ```bash
 # List JAR contents
-jar tf judo-runtime-core-spring-hsqldb-1.0.6-SNAPSHOT.jar
+jar tf judo-runtime-core-spring-hsqldb-2.0.0-SNAPSHOT.jar
 
 # Verify main configuration class exists
-jar tf judo-runtime-core-spring-hsqldb-1.0.6-SNAPSHOT.jar | grep JudoHsqldbSpringConfiguration
+jar tf judo-runtime-core-spring-hsqldb-2.0.0-SNAPSHOT.jar | grep JudoHsqldbSpringConfiguration
 
 # Check for agent-docs
-jar tf judo-runtime-core-spring-hsqldb-1.0.6-SNAPSHOT.jar | grep agent-docs
+jar tf judo-runtime-core-spring-hsqldb-2.0.0-SNAPSHOT.jar | grep agent-docs
 ```
 
 ## Quick Start
