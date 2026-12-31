@@ -85,5 +85,12 @@
             <groupId>hu.blackbelt.judo.meta</groupId>
             <artifactId>hu.blackbelt.judo.meta.liquibase.model</artifactId>
         </dependency>
+        <!-- Optional in Liquibase, but on JDK 25 it loads its YAML parser even when only XML is used.
+             1.x, because Liquibase 4.9 uses constructors that SnakeYAML 2 removed. -->
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+            <version>1.33</version>
+        </dependency>
     </dependencies>
 </project>
