@@ -102,6 +102,21 @@ The DAO SHALL support retrieving entities by identifier, retrieving all instance
 - **WHEN** it is listed, paged or counted
 - **THEN** the records SHALL be ordered by the value of the listed record, and an aggregation of `self` in the sort key SHALL use the owner
 
+#### Scenario: Sort by exists or forAll
+- **GIVEN** a relation sorted by a nested query of the listed record, i.e. `M::User!sort(u | u.favourites!exists(b | b.color == 'R') DESC)`
+- **WHEN** it is listed
+- **THEN** the sort key SHALL be evaluated for each listed record
+
+#### Scenario: Filter all records by a nested query
+- **GIVEN** all records of a type filtered by `exists`, `forAll` or `contains`
+- **WHEN** they are paged or counted
+- **THEN** each record SHALL be returned and counted once
+
+#### Scenario: Owner in the filter of an aggregation inside a lambda
+- **GIVEN** an aggregation of the listed record with a filter that uses the owner, i.e. `M::User!filter(u | u.favourites!filter(b | b.color == self.color)!count() > 0)`
+- **WHEN** the relation is read for one or for several owners
+- **THEN** the aggregation SHALL be calculated for each listed record with the attributes of its owner
+
 #### Scenario: Get all entities of a type
 - **GIVEN** a valid `EClass`
 - **WHEN** `AbstractRdbmsDAO.getAllOf(EClass)` is called

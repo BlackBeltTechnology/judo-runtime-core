@@ -50,13 +50,14 @@ public class OrderingUtil {
     }
 
     /**
-     * Check that a node belongs to a nested query of a sort key, i.e. {@code sort(u | u.balls!exists(b | b.color == 'RED'))}. Such
-     * a node is joined by the nested query, joining it to the sorted query too would repeat the records.
+     * Check that a node belongs to a nested query of a filter or of a sort key, i.e.
+     * {@code filter(u | u.balls!exists(b | b.color == 'RED'))}. Such a node is joined by the nested query, joining it to the listed
+     * records too would repeat them.
      */
-    public static boolean isInNestedQuery(final OrderBy orderBy, final Node node) {
+    public static boolean isInNestedQuery(final Node filterOrOrderBy, final Node node) {
         boolean nested = false;
         EObject current = node;
-        while (current != null && !Objects.equals(current, orderBy)) {
+        while (current != null && !Objects.equals(current, filterOrOrderBy)) {
             nested = nested || current instanceof SubSelect;
             current = current.eContainer();
         }

@@ -60,11 +60,8 @@ public class ContainerReferenceUtil {
      */
     public static Optional<Node> getReferencedOwner(final SubSelect query) {
         final Set<Node> outerNodes = getOuterNodes(query);
-        final Stream<? extends EObject> filtersAndOrderings = startsFromAllRecords(query, outerNodes)
-                ? Stream.concat(
-                        Stream.concat(query.getFilters().stream(), query.getOrderBys().stream()),
-                        query.getNavigationJoins().stream().flatMap(j -> Stream.concat(j.getFilters().stream(), j.getOrderBys().stream())))
-                : Stream.empty();
+        final Stream<? extends EObject> filtersAndOrderings = startsFromAllRecords(query, outerNodes) ||
+                usesOtherOuterRecordInNavigation(query) ? getFiltersAndOrderings(query) : Stream.empty();
         final Stream<? extends EObject> aggregatedFeatures = query.getSelect().isAggregated()
                 ? query.getSelect().getFeatures().stream()
                 : Stream.empty();
@@ -78,6 +75,25 @@ public class ContainerReferenceUtil {
                     owners.stream().map(o -> o.getType().getName()).collect(Collectors.joining(", ")) + ")");
         }
         return owners.stream().findAny();
+    }
+
+    /**
+     * Check that an aggregation navigates from an outer record but its filters or orderings use another one, i.e. the aggregation
+     * of {@code M::User!filter(u | u.balls!filter(b | b.color == self.color)!count() > 0)} navigates from {@code u} and uses
+     * {@code self}.
+     */
+    public static boolean usesOtherOuterRecordInNavigation(final SubSelect query) {
+        final Set<Node> outerNodes = getOuterNodes(query);
+        return query.getSelect().isAggregated() && !query.getNavigationJoins().isEmpty() && !startsFromAllRecords(query, outerNodes) &&
+                getFiltersAndOrderings(query)
+                        .flatMap(n -> getReferencedNodes(n, outerNodes).stream())
+                        .anyMatch(n -> !Objects.equals(n, query.getBase()));
+    }
+
+    private static Stream<? extends EObject> getFiltersAndOrderings(final SubSelect query) {
+        return Stream.concat(
+                Stream.concat(query.getFilters().stream(), query.getOrderBys().stream()),
+                query.getNavigationJoins().stream().flatMap(j -> Stream.concat(j.getFilters().stream(), j.getOrderBys().stream())));
     }
 
     /**
