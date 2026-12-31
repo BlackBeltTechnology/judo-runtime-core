@@ -4,7 +4,7 @@ Complete reference for all dispatcher extension interfaces.
 
 ## OperationCallInterceptor
 
-**Purpose**: Hook into any operation for pre/post processing
+**Purpose**: Hook into behaviour calls (create, update, list, ...) for pre/post processing. Not called for scripts and SDK implementations
 
 **Package**: `hu.blackbelt.judo.runtime.core.dispatcher`
 
@@ -14,7 +14,7 @@ public interface OperationCallInterceptor {
     String getName();
     default Collection<EOperation> getOperations(AsmModel asmModel);
     default boolean async();
-    default boolean terminateOnException();
+    @Deprecated default boolean terminateOnException(); // no effect
     default boolean ignoreDecoratedCall();
     default Object preCall(EOperation operation, Object parameterPayload);
     default Object postCall(EOperation operation, Object parameterPayload, Object returnPayload);
@@ -28,10 +28,12 @@ public interface OperationCallInterceptor {
 | `getName()` | Yes | - | Unique interceptor identifier |
 | `getOperations(AsmModel)` | No | `emptyList()` | Filter operations to intercept (empty = all) |
 | `async()` | No | `false` | Run on separate thread, outside transaction |
-| `terminateOnException()` | No | `true` | Stop execution if this interceptor throws |
+| `terminateOnException()` | No | `true` | Deprecated, has no effect |
 | `ignoreDecoratedCall()` | No | `false` | Skip the original DAO call entirely |
 | `preCall(operation, payload)` | No | passthrough | Called before operation executes |
 | `postCall(operation, input, result)` | No | passthrough | Called after operation executes |
+
+**Exceptions**: an exception of `preCall` or `postCall` ends the call. If a failure must not end the call, catch it in the interceptor. Exceptions of an `async()` interceptor do not end the call, they are logged.
 
 **Example**:
 ```java

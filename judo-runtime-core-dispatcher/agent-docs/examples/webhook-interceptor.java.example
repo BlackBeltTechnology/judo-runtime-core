@@ -75,15 +75,6 @@ public class WebhookInterceptor implements OperationCallInterceptor {
     }
     
     /**
-     * Don't terminate the main operation if webhook fails.
-     * The operation should succeed even if the webhook delivery fails.
-     */
-    @Override
-    public boolean terminateOnException() {
-        return false;
-    }
-    
-    /**
      * Filter which operations trigger webhooks.
      * In this example: only create/update operations on Order entities.
      */
@@ -111,7 +102,7 @@ public class WebhookInterceptor implements OperationCallInterceptor {
             WebhookEvent event = createEvent(operation, parameterPayload, returnPayload);
             sendWebhook(event);
         } catch (Exception e) {
-            // Log but don't fail - terminateOnException is false
+            // Log but don't fail: the operation succeeds even if the webhook delivery fails
             log.error("Failed to send webhook for operation {}: {}", 
                 operation.getName(), e.getMessage(), e);
         }

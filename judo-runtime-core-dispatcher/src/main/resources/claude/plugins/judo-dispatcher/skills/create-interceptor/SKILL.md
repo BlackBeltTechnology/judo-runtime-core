@@ -12,11 +12,13 @@ Guide for creating custom operation interceptors in JUDO applications.
 
 ## What is an Interceptor?
 
-Interceptors allow you to hook into any operation (CRUD, scripts, SDK methods) to:
+Interceptors allow you to hook into behaviour calls (CRUD operations such as create, update, list) to:
 - Transform input before execution
 - React to results after execution
 - Run async side-effects (webhooks, notifications)
 - Replace the operation entirely
+
+They are not called for script operations and SDK methods.
 
 ## Interceptor Flow
 
@@ -57,7 +59,8 @@ public interface OperationCallInterceptor {
     // Optional: Run on separate thread, outside transaction
     default boolean async() { return false; }
     
-    // Optional: Stop execution if this interceptor throws
+    // Has no effect: an exception always ends the call
+    @Deprecated
     default boolean terminateOnException() { return true; }
     
     // Optional: Skip the original DAO call entirely
@@ -82,10 +85,12 @@ public interface OperationCallInterceptor {
 | `getName()` | Yes | - | Unique interceptor identifier |
 | `getOperations(AsmModel)` | No | empty list | Filter operations to intercept (empty = all) |
 | `async()` | No | `false` | Run on separate thread, outside transaction |
-| `terminateOnException()` | No | `true` | Stop execution if this interceptor throws |
+| `terminateOnException()` | No | `true` | Deprecated, has no effect |
 | `ignoreDecoratedCall()` | No | `false` | Skip the original DAO call entirely |
 | `preCall(operation, payload)` | No | passthrough | Called before operation executes |
 | `postCall(operation, input, result)` | No | passthrough | Called after operation executes |
+
+**Exceptions**: an exception of `preCall` or `postCall` ends the call. If a failure must not end the call, catch it in the interceptor. Exceptions of an `async()` interceptor do not end the call, they are logged.
 
 ## Example: Webhook Interceptor
 
