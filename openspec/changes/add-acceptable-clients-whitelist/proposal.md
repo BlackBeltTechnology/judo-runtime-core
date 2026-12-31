@@ -20,8 +20,8 @@ The `authenticateByPrincipal` method in `DefaultActorResolver` currently require
 
 ### Security Constraints
 
-- **Token verification is unchanged**: Keycloak's `AdapterTokenVerifier.verifyToken()` still validates signature, expiry, and audience before any client check
-- **Realm boundary intact**: Keycloak deployment is per-realm; tokens from one realm cannot authenticate against another
+- **Token verification is unchanged**: `KeycloakTokenVerifier` still validates signature, issuer and expiry before any client check
+- **Realm boundary intact**: the token verifier is per-realm; tokens from one realm cannot authenticate against another
 - **Per-actor-type scoping**: Each acceptable client is mapped to a specific actor type, preventing privilege escalation (a token for `frontend-app` mapped to `UserActor` cannot access `AdminActor` data)
 - **Ambiguous mapping rejection**: If the same client ID appears in multiple actor type mappings, the configuration must be rejected at startup to prevent non-deterministic actor resolution
 - **Existing behavior preserved**: Actor-FQN-based client resolution (current behavior) always takes precedence; the map is only consulted as a fallback

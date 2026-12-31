@@ -48,7 +48,6 @@
         <springboot-version>3.5.0</springboot-version>
         <cxf-version>3.6.2</cxf-version>
         <cxf-jetty-version>10.0.24</cxf-jetty-version>
-        <keycloak-adapter-version>17.0.1</keycloak-adapter-version>
         <resilience4j-version>2.0.2</resilience4j-version>
         <antlr4-version>4.5.1-1</antlr4-version>
         <mockito-version>5.25.0</mockito-version>
@@ -658,26 +657,7 @@
                 <scope>compile</scope>
             </dependency>
 
-            <dependency>
-                <groupId>org.keycloak</groupId>
-                <artifactId>keycloak-adapter-core</artifactId>
-                <version>${keycloak-adapter-version}</version>
-                <scope>provided</scope>
-            </dependency>
 
-            <dependency>
-                <groupId>org.keycloak</groupId>
-                <artifactId>keycloak-common</artifactId>
-                <version>${keycloak-adapter-version}</version>
-                <scope>provided</scope>
-            </dependency>
-
-            <dependency>
-                <groupId>org.keycloak</groupId>
-                <artifactId>keycloak-core</artifactId>
-                <version>${keycloak-adapter-version}</version>
-                <scope>provided</scope>
-            </dependency>
 
 
             <dependency>

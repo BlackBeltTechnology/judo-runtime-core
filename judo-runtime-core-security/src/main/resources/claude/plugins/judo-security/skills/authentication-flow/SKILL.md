@@ -354,7 +354,7 @@ public Response myOperation() {
 
 ```xml
 <logger name="hu.blackbelt.judo.runtime.core.security" level="DEBUG"/>
-<logger name="org.keycloak" level="DEBUG"/>
+<logger name="hu.blackbelt.judo.runtime.core.security.keycloak.cxf" level="DEBUG"/>
 ```
 
 ### Common Issues

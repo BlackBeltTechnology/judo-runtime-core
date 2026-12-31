@@ -33,7 +33,7 @@ endpoint.getInInterceptors().add(interceptor);
 1. Extract actor type from request using `RealmExtractor`
 2. Get realm name from actor type annotations
 3. Extract Bearer token from `Authorization` header
-4. Validate token using Keycloak adapter
+4. Validate token using `KeycloakTokenVerifier`
 5. Map token claims to actor attributes
 6. Set `SecurityContext` with `JudoPrincipal`
 
@@ -83,13 +83,13 @@ HTTP Request
     |
     v
 +-------------------+
-|  Build Keycloak   |  AdapterConfig with auth-server-url, realm, resource
-|  Deployment       |
+|  Find Realm       |  KeycloakTokenVerifier of the realm, created at the first login
+|  Verifier         |
 +-------------------+
     |
     v
 +-------------------+
-|  Verify Token     |  AdapterTokenVerifier validates signature and expiry
+|  Verify Token     |  Signature, issuer, subject, type and expiry
 +-------------------+
     |
     v
@@ -112,25 +112,15 @@ HTTP Request
 
 ## Token Validation
 
-The interceptor uses Keycloak's `AdapterTokenVerifier` which:
+`KeycloakTokenVerifier` checks the token with `jose4j`, without the Keycloak libraries. Accepted are only tokens that:
 
-- Verifies JWT signature using realm public key
-- Checks token expiration
-- Validates issuer matches the realm
+- are signed with a current RSA signing key of the realm (`RS256`, `RS384`, `RS512`) and name that key (`kid`)
+- have the issuer that Keycloak reports for the realm
+- have a subject, the type `Bearer` and an expiration time in the future
 
-### Keycloak Deployment Configuration
+The audience is not checked.
 
-For each realm, a `KeycloakDeployment` is created with:
-
-| Setting | Value |
-|---------|-------|
-| `connectionPoolSize` | 10 |
-| `authServerUrl` | From `OpenIdConfigurationProvider` |
-| `realm` | From actor type annotation |
-| `resource` | Actor type FQN (client ID) |
-| `sslRequired` | `external` |
-| `publicClient` | `true` |
-| `confidentialPort` | `0` |
+Issuer and address of the keys come from `<server>/realms/<realm>/.well-known/openid-configuration`, read at the first login (`RealmKeys`). A new signing key of the realm works without a restart, a removed one is accepted for at most 5 minutes. Known keys are kept while Keycloak is not available. Tokens with unknown keys cause at most one request to Keycloak in 10 seconds, also if the request fails. RSA keys have to be at least 2048 bits long.
 
 ## Claim Mapping
 
@@ -200,14 +190,13 @@ This module requires:
 
 - `judo-runtime-core-security` - Core security interfaces
 - `judo-runtime-core-security-keycloak` - Keycloak connector (for `OpenIdConfigurationProvider`)
-- `keycloak-adapter-core` - Keycloak token verification
-- `keycloak-core` - Keycloak data types
+- `jose4j` - signature and claims of the token
 - `cxf-core` - Apache CXF interceptor framework
 
 ## Security Considerations
 
 1. **Token Validation**: All tokens are validated against Keycloak public keys
-2. **SSL**: SSL is required for external connections (`sslRequired=external`)
+2. **SSL**: Certificates are checked with the trust store of the JVM. Use `https` for the server URL outside of a private network
 3. **Logging**: Username is added to MDC for audit logging
 4. **Debug Mode**: Token content is only logged at DEBUG level
 
