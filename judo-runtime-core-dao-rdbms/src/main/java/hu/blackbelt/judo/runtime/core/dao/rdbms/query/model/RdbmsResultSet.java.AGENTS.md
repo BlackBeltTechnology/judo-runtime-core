@@ -62,3 +62,5 @@ entity attributes by `getSourceAttribute()`. A trailing `RdbmsOrderBy` on
 Owner (`self`) used only by filter: joined once by `IN (:parentIds)`, parent ID column added. Aggregation: `isLateral()`, owner joined as `self_<query alias>_<alias>` (unique, nested queries can share owner), matched to row of enclosing query (one execution per owner row). See change: self-in-static-collection-filter
 
 `correlated`: navigation parent ID equals base row of enclosing query (`contains`, `exists`, `memberOf` in lambda). Aggregated expression uses owner (`sum(b | b.size * self.level)`): owner joined, `ownerSelectedByNavigation` matches it to navigation parent ID, no LATERAL. Ordering iterator joined once. See change: JNG-6436
+
+Navigation from all records: subselect filters skipped here, aggregation joined without parent ID, no `DISTINCT` if navigation is sorted. See change: JNG-6523
