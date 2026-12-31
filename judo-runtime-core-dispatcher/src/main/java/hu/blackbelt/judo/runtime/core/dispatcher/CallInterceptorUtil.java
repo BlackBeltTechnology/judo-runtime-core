@@ -78,7 +78,7 @@ public class CallInterceptorUtil<P, R> {
             if (exception != null) {
                 log.error("Async interceptor '{}' failed in {} of {}", interceptor.getName(), phase,
                         operationName(),
-                        exception instanceof CompletionException ? exception.getCause() : exception);
+                        exception instanceof CompletionException && exception.getCause() != null ? exception.getCause() : exception);
             }
         });
     }

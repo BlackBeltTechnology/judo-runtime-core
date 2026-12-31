@@ -320,7 +320,7 @@ public interface OperationCallInterceptor {
     // Optional: Run on separate thread, outside transaction
     default boolean async() { return false; }
     
-    // Has no effect: an exception always ends the call
+    // Has no effect: an exception ends the call, except in an async interceptor
     @Deprecated
     default boolean terminateOnException() { return true; }
     
