@@ -44,7 +44,7 @@ The `OperationCallInterceptor` interface (`judo-runtime-core-dispatcher`) provid
 | `getName()` | Unique interceptor identifier |
 | `getOperations(AsmModel)` | Filter which operations to intercept (empty = all) |
 | `async()` | If true, runs on separate thread (non-blocking) |
-| `terminateOnException()` | Whether errors stop execution |
+| `terminateOnException()` | Deprecated, has no effect: errors of a synchronous interceptor always stop execution |
 | `ignoreDecoratedCall()` | Skip the original operation entirely |
 | `preCall(operation, input)` | Transform input before operation |
 | `postCall(operation, input, result)` | React after operation completes |
