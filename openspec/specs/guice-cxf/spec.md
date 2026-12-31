@@ -43,7 +43,7 @@ The module SHALL use Guice `Multibinder` to allow extensible registration of JAX
 #### Scenario: Providers are registered via Multibinder
 - **GIVEN** a `JudoCxfModule` with default configuration
 - **WHEN** `configure()` completes
-- **THEN** the `@CxfQualifiers.Providers` set SHALL contain bindings for `ClientExceptionMapper`, `RuntimeExceptionMapper`, `PayloadMessageBodyWriter`, `CrossOriginResourceSharingFilter`, `SetDefaultContentTypePreMatchContainerRequestFilter`, `JacksonJaxbJsonProvider`, and `ISO8601DateParamHandler`
+- **THEN** the `@CxfQualifiers.Providers` set SHALL contain bindings for `ClientExceptionMapper`, `RuntimeExceptionMapper`, `PayloadMessageBodyWriter`, `CrossOriginResourceSharingFilter`, `SetDefaultContentTypePreMatchContainerRequestFilter`, `JacksonXmlBindJsonProvider`, and `ISO8601DateParamHandler`
 
 #### Scenario: Interceptors are registered via Multibinder
 - **GIVEN** a `JudoCxfModule` with default configuration
@@ -104,3 +104,11 @@ The module SHALL register Jackson JSON serialization support for JAX-RS via `Jac
 - **GIVEN** a `JudoCxfModule` with default configuration
 - **WHEN** a REST operation returns an object
 - **THEN** null values SHALL be left out, and dates SHALL be written by the JUDO serializers
+
+### Requirement: Jakarta REST applications
+The module SHALL run on CXF 4 and publish applications that use the `jakarta.ws.rs` API. Applications that use `javax.ws.rs` are not supported.
+
+#### Scenario: Jakarta application is published
+- **GIVEN** a `jakarta.ws.rs.core.Application` bound with a `Multibinder`
+- **WHEN** the injector is created and the web server is started
+- **THEN** the resources of the application SHALL answer below `/<cxfJaxRsServerPath>/<ApplicationPath>`
