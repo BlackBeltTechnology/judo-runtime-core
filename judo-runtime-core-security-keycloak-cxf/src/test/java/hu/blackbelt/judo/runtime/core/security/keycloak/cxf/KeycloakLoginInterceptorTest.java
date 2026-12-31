@@ -47,8 +47,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -125,15 +127,15 @@ class KeycloakLoginInterceptorTest {
     void realmsDoNotBlockEachOther() throws Exception {
         handle("Bearer " + realm.token());
         realm.delayMillis = 3_000;
-        final Thread otherRealm = new Thread(() -> assertThrows(AuthenticationException.class, () -> handle("Bearer " + realm.token(), "/other")));
-        otherRealm.start();
+        final CompletableFuture<Void> otherRealm = CompletableFuture.runAsync(() ->
+                assertThrows(AuthenticationException.class, () -> handle("Bearer " + realm.token(), "/other")));
         Thread.sleep(500);
 
         final long start = System.nanoTime();
         handle("Bearer " + realm.token());
         assertTrue(System.nanoTime() - start < 1_000_000_000L);
-        assertTrue(otherRealm.isAlive());
-        otherRealm.join();
+        assertFalse(otherRealm.isDone());
+        otherRealm.get();
     }
 
     @Test

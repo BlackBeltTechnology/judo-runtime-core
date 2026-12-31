@@ -74,7 +74,7 @@ class RealmKeys implements VerificationKeyResolver {
     /** As long as no key is known, nobody can log in. */
     static final long MIN_SECONDS_BETWEEN_FIRST_REQUESTS = 1;
 
-    /** A key that was removed from the realm is accepted at most this long, if Keycloak is available. */
+    /** Known keys are read again after this time. They are kept if that fails. */
     static final long MAX_AGE_SECONDS = 300;
 
     static final int MAX_WAITING_THREADS = 5;

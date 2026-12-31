@@ -44,8 +44,8 @@ The security-keycloak-cxf module integrates Keycloak OAuth2/OpenID Connect authe
 
 #### Scenario: Many tokens with unknown keys
 - **WHEN** many requests have tokens with unknown keys
-- **THEN** Keycloak is asked for its keys at most once in 10 seconds, also if it does not answer
-- **AND** requests with known keys do not wait for it
+- **THEN** Keycloak is asked for its keys at most once in 10 seconds, also if it does not answer (once in a second as long as no key is known)
+- **AND** requests with known keys do not wait for a request of another thread
 
 #### Scenario: Missing authorization header
 - **GIVEN** an HTTP request without an Authorization header targeting a realm-protected endpoint

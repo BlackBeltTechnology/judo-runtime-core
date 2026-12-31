@@ -120,7 +120,7 @@ HTTP Request
 
 The audience is not checked.
 
-Issuer and address of the keys come from `<server>/realms/<realm>/.well-known/openid-configuration`, read at the first login (`RealmKeys`). A new signing key of the realm works without a restart, a removed one is accepted for at most 5 minutes. Known keys are kept while Keycloak is not available. Tokens with unknown keys cause at most one request to Keycloak in 10 seconds, also if the request fails. RSA keys have to be at least 2048 bits long.
+Issuer and address of the keys come from `<server>/realms/<realm>/.well-known/openid-configuration`, read at the first login (`RealmKeys`). A new signing key of the realm works without a restart, the keys are read again after 5 minutes at the latest. If Keycloak does not answer, or the answer has no RSA signing key, the known keys are kept. Tokens with unknown keys cause at most one request to Keycloak in 10 seconds, also if the request fails (1 second as long as no key is known). One request is given up after 5 seconds; the login that started it waits for it, others with a known key do not. RSA keys have to be at least 2048 bits long.
 
 ## Claim Mapping
 
@@ -198,17 +198,13 @@ This module requires:
 1. **Token Validation**: All tokens are validated against Keycloak public keys
 2. **SSL**: Certificates are checked with the trust store of the JVM. Use `https` for the server URL outside of a private network
 3. **Logging**: Username is added to MDC for audit logging
-4. **Debug Mode**: Token content is only logged at DEBUG level
+4. **Tokens** are never logged, at no level
 
 ## Troubleshooting
 
 ### Token Validation Failures
 
-Enable debug logging to see token details:
-
-```xml
-<logger name="hu.blackbelt.judo.runtime.core.security.keycloak.cxf" level="DEBUG"/>
-```
+The reason is logged at INFO level, without data of the token. `error codes of jose4j` are the constants of `org.jose4j.jwt.consumer.ErrorCodes`, for example 12 for a wrong issuer.
 
 ### Missing Realm
 
