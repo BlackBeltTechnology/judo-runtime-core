@@ -44,16 +44,19 @@ public class RdbmsNavigationFilter extends RdbmsField {
 
     private final Filter filter;
 
+    private final Node partner;
+
     private final String from;
 
     private final List<RdbmsJoin> joins = new ArrayList<>();
     private final List<RdbmsField> conditions = new ArrayList<>();
 
     @Builder
-    private RdbmsNavigationFilter(final @NonNull Filter filter, final @NonNull RdbmsBuilderContext builderContext) {
+    private RdbmsNavigationFilter(final @NonNull Filter filter, final Node partner, final @NonNull RdbmsBuilderContext builderContext) {
         final RdbmsBuilder rdbmsBuilder = builderContext.getRdbmsBuilder();
 
         this.filter = filter;
+        this.partner = partner;
         this.from = rdbmsBuilder.getTableName(filter.getType());
 
         joins.addAll(filter.getJoins().stream()
@@ -124,7 +127,9 @@ public class RdbmsNavigationFilter extends RdbmsField {
         newPrefixes.put(filter, filterPrefix);
 
         final String partnerAlias;
-        if (filter.eContainer() instanceof SubSelect &&
+        if (partner != null) {
+            partnerAlias = partner.getAlias();
+        } else if (filter.eContainer() instanceof SubSelect &&
                 !(((SubSelect) filter.eContainer()).getNavigationJoins().isEmpty())) {
             partnerAlias = RdbmsAliasUtil.AGGREGATE_PREFIX + ((Node) filter.eContainer()).getAlias();
         } else if (filter.eContainer() instanceof SubSelect &&

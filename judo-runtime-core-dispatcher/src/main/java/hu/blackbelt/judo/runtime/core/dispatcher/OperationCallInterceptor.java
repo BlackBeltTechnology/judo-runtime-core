@@ -9,11 +9,12 @@ import java.util.Collection;
 import java.util.Collections;
 
 /**
- * Interface to register decorator functions over operation calls. It supports
- * - Behaviour calls (aka CRUD operations like create, validate etc.)
- * - Script operations (scripts defined inside model)
- * - SDK implementations (java implemented methods).
- *
+ * Interface to register decorator functions over behaviour calls (aka CRUD operations like create, validate etc.).
+ * It is not called for script operations (scripts defined inside model) and SDK implementations (java implemented
+ * methods).
+ * <p>
+ * An exception of {@link #preCall} or {@link #postCall} ends the call. An interceptor whose failure must not end the
+ * call has to catch its own exceptions, or be {@link #async()}: then the exception is logged.
  */
 public interface OperationCallInterceptor {
 
@@ -44,11 +45,12 @@ public interface OperationCallInterceptor {
     default boolean async() { return false; };
 
     /**
-     * The interceptor will terminate the execution of the call when an error occurred.
-     * This parameter is ignored on async calls.
+     * Has no effect, nothing reads it: an exception of a synchronous interceptor always ends the call.
      *
      * @return
+     * @deprecated catch the exceptions in the interceptor if they must not end the call.
      */
+    @Deprecated
     default boolean terminateOnException() { return true;};
 
 

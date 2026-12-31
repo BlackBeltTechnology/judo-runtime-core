@@ -498,7 +498,7 @@ public class SelectStatementExecutor extends StatementExecutor {
 
             if (useIdsAsParents) {
                 instanceIds = null;
-                parentIds = ids;
+                parentIds = isOwnerRequired(query, ids) ? ids : null;
             } else {
                 instanceIds = ids;
                 parentIds = Collections.emptySet();
@@ -609,7 +609,7 @@ public class SelectStatementExecutor extends StatementExecutor {
                     ContainerReferenceUtil.usesContainerWithoutNavigation(query);
             if (useIdsAsParents) {
                 instanceIds = null;
-                parentIds = ids;
+                parentIds = isOwnerRequired(query, ids) ? ids : null;
             } else {
                 instanceIds = ids;
                 parentIds = Collections.emptySet();
@@ -626,6 +626,15 @@ public class SelectStatementExecutor extends StatementExecutor {
             return countQuery(jdbcTemplate, query, instanceIds, parentIds,
                     queryCustomizer != null ? queryCustomizer.getParameters() : null);
         }
+    }
+
+    /**
+     * A reference can be queried without an owner. If it navigates from all records and does not use its owner (self) then the
+     * result is the same for every owner.
+     */
+    private static boolean isOwnerRequired(final SubSelect query, final Collection<Serializable> ids) {
+        final boolean ownerKnown = ids != null && ids.stream().anyMatch(Objects::nonNull);
+        return ownerKnown || !ContainerReferenceUtil.navigatesFromAllRecords(query) || ContainerReferenceUtil.usesContainer(query);
     }
 
     private void applyQueryCustomizer(final SubSelect query,

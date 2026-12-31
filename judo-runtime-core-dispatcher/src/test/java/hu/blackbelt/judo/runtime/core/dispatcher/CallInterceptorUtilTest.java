@@ -20,8 +20,16 @@ package hu.blackbelt.judo.runtime.core.dispatcher;
  * #L%
  */
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.AppenderBase;
+import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.EOperation;
+import org.eclipse.emf.ecore.EPackage;
+import org.eclipse.emf.ecore.EcoreFactory;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
 import java.util.List;
@@ -31,8 +39,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * JNG-6508: several interceptors of one operation work on the result of each other.
@@ -90,12 +100,82 @@ class CallInterceptorUtilTest {
         assertThrows(IllegalArgumentException.class, () -> util.postCallInterceptors("input", "result"));
     }
 
+    /** JNG-6541: an interceptor may guard a call, so its exception is never swallowed. */
+    @Test
+    @SuppressWarnings("deprecation")
+    void exceptionOfASynchronousInterceptorEndsTheCall() {
+        final TestInterceptor guard = new TestInterceptor("guard", v -> {
+            throw new IllegalStateException("forbidden");
+        }) {
+            @Override
+            public boolean terminateOnException() {
+                return false;
+            }
+        };
+        final CallInterceptorUtil<String, String> util = util(guard);
+
+        assertThrows(IllegalStateException.class, () -> util.preCallInterceptors("input"));
+        assertThrows(IllegalStateException.class, () -> util.postCallInterceptors("input", "result"));
+    }
+
+    /** JNG-6541 */
+    @Test
+    void exceptionOfAnAsyncInterceptorIsLogged() throws Exception {
+        final TestInterceptor async = new TestInterceptor("webhook", v -> {
+            throw new IllegalStateException("no connection");
+        }) {
+            @Override
+            public boolean async() {
+                return true;
+            }
+        };
+        final EOperation operation = EcoreFactory.eINSTANCE.createEOperation();
+        operation.setName("createOrder");
+        final EClass owner = EcoreFactory.eINSTANCE.createEClass();
+        owner.setName("Orders");
+        owner.getEOperations().add(operation);
+        final EPackage model = EcoreFactory.eINSTANCE.createEPackage();
+        model.setName("shop");
+        model.getEClassifiers().add(owner);
+        final BlockingQueue<ILoggingEvent> events = new LinkedBlockingQueue<>();
+        final AppenderBase<ILoggingEvent> appender = new AppenderBase<>() {
+            @Override
+            protected void append(final ILoggingEvent event) {
+                events.add(event);
+            }
+        };
+        final Logger logger = (Logger) LoggerFactory.getLogger(CallInterceptorUtil.class);
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            final CallInterceptorUtil<String, String> util = util(operation, async);
+            assertEquals("input", util.preCallInterceptors("input"));
+            assertLogged(events.poll(10, TimeUnit.SECONDS), "preCall");
+            assertEquals("result", util.postCallInterceptors("input", "result"));
+            assertLogged(events.poll(10, TimeUnit.SECONDS), "postCall");
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    private static void assertLogged(final ILoggingEvent event, final String phase) {
+        assertNotNull(event, "no log entry");
+        assertEquals(Level.ERROR, event.getLevel());
+        final String message = event.getFormattedMessage();
+        assertTrue(message.startsWith("Async interceptor 'webhook' failed in " + phase) && message.endsWith("shop.Orders#createOrder"), message);
+        assertEquals("no connection", event.getThrowableProxy().getMessage());
+    }
+
     private String next() throws InterruptedException {
         return calls.poll(10, TimeUnit.SECONDS);
     }
 
     private static CallInterceptorUtil<String, String> util(final OperationCallInterceptor... interceptors) {
-        return new CallInterceptorUtil<>(String.class, String.class, null, null, new OperationCallInterceptorProvider() {
+        return util(null, interceptors);
+    }
+
+    private static CallInterceptorUtil<String, String> util(final EOperation operation, final OperationCallInterceptor... interceptors) {
+        return new CallInterceptorUtil<>(String.class, String.class, null, operation, new OperationCallInterceptorProvider() {
             @Override
             public Collection<OperationCallInterceptor> getCallOperationInterceptors() {
                 return List.of(interceptors);
