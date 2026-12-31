@@ -28,22 +28,31 @@ import org.junit.jupiter.api.function.Executable;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static hu.blackbelt.judo.runtime.core.security.keycloak.cxf.TestRealm.base64;
 import static hu.blackbelt.judo.runtime.core.security.keycloak.cxf.TestRealm.claims;
 import static hu.blackbelt.judo.runtime.core.security.keycloak.cxf.TestRealm.content;
 import static hu.blackbelt.judo.runtime.core.security.keycloak.cxf.TestRealm.json;
+import static hu.blackbelt.judo.runtime.core.security.keycloak.cxf.TestRealm.jwk;
 import static hu.blackbelt.judo.runtime.core.security.keycloak.cxf.TestRealm.rsa;
+import static hu.blackbelt.judo.runtime.core.security.keycloak.cxf.TestRealm.sign;
 import static hu.blackbelt.judo.runtime.core.security.keycloak.cxf.TestRealm.token;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -54,13 +63,19 @@ class KeycloakTokenVerifierTest {
 
     private static final long NOW = System.currentTimeMillis() / 1000;
 
+    private final AtomicLong seconds = new AtomicLong(1000);
+
     private TestRealm realm;
     private KeycloakTokenVerifier verifier;
 
     @BeforeEach
     void start() throws Exception {
         realm = new TestRealm();
-        verifier = KeycloakTokenVerifier.ofRealm(realm.serverUrl() + "/", "r");
+        verifier = verifier("r");
+    }
+
+    private KeycloakTokenVerifier verifier(final String realmName) {
+        return new KeycloakTokenVerifier(realm.serverUrl() + "/", realmName, () -> TimeUnit.SECONDS.toNanos(seconds.get()));
     }
 
     @AfterEach
@@ -123,7 +138,12 @@ class KeycloakTokenVerifierTest {
         final String hmacContent = content("HS256", "k1", claims());
         final Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(realm.signingKey.getPublic().getEncoded(), "HmacSHA256"));
-        final String jwkHeader = "{\"alg\":\"RS256\",\"kid\":\"zz\",\"jku\":\"" + realm.serverUrl() + "/realms/r/protocol/openid-connect/certs\",\"jwk\":{\"kty\":\"RSA\"}}";
+        final Map<String, Object> otherKey = jwk("zz", other, "sig", "RS256");
+        final String keyInHeader = sign(content(Map.of("alg", "RS256", "kid", "zz", "jwk", otherKey), claims()), "SHA256withRSA", other.getPrivate());
+        final String knownKidKeyInHeader = sign(content(Map.of("alg", "RS256", "kid", "k1", "jwk", otherKey), claims()), "SHA256withRSA", other.getPrivate());
+        final Map<String, Object> nested = Map.of("alg", "RS256", "kid", "k1", "cty", "JWT");
+        final String nestedUnsigned = sign(base64(json(nested)) + "." + base64((content("none", null, claims()) + ".").getBytes(StandardCharsets.UTF_8)), "SHA256withRSA", realm.signingKey.getPrivate());
+        final String critical = sign(content(Map.of("alg", "RS256", "kid", "k1", "crit", List.of("x"), "x", 1), claims()), "SHA256withRSA", realm.signingKey.getPrivate());
 
         assertAll(
                 refused("alg none", false, content("none", null, claims()) + "."),
@@ -132,7 +152,10 @@ class KeycloakTokenVerifierTest {
                 refused("other key, known kid", false, token("RS256", "SHA256withRSA", "k1", other.getPrivate(), claims())),
                 refused("other key, unknown kid", false, token("RS256", "SHA256withRSA", "zz", other.getPrivate(), claims())),
                 refused("right key, no kid", false, token("RS256", "SHA256withRSA", null, realm.signingKey.getPrivate(), claims())),
-                refused("key in the header", false, base64(jwkHeader.getBytes(StandardCharsets.UTF_8)) + "." + valid[1] + "." + valid[2]),
+                refused("key in the header", false, keyInHeader),
+                refused("key in the header, known kid", false, knownKidKeyInHeader),
+                refused("signed envelope, unsigned token inside", false, nestedUnsigned),
+                refused("unknown critical header", false, critical),
                 refused("encryption key", false, token("RS256", "SHA256withRSA", "e1", encryption.getPrivate(), claims())),
                 refused("elliptic curve", false, token("ES256", "SHA256withECDSAinP1363Format", "k1", ec.generateKeyPair().getPrivate(), claims())),
                 refused("changed after signing", false, valid[0] + "." + base64(json(claims("preferred_username", "root"))) + "." + valid[2]),
@@ -144,46 +167,122 @@ class KeycloakTokenVerifierTest {
     }
 
     @Test
+    void shortKey() {
+        final KeyPair shortKey = rsa(1024);
+        realm.addKey("s1", shortKey, "sig", "RS256");
+        final InvalidTokenException ex = assertThrows(InvalidTokenException.class,
+                () -> verifier.verify(token("RS256", "SHA256withRSA", "s1", shortKey.getPrivate(), claims())));
+        assertTrue(ex.getMessage().contains("shorter than 2048 bits"), ex.getMessage());
+    }
+
+    @Test
     void newSigningKey() throws Exception {
         verifier.verify(realm.token());
-        realm.removeKeys();
         final KeyPair next = rsa();
         realm.addKey("k2", next, "sig", "RS256");
         final String token = token("RS256", "SHA256withRSA", "k2", next.getPrivate(), claims());
 
-        assertThrows(InvalidTokenException.class, () -> verifier.verify(token), "keys were read less than 10 seconds ago");
-        Thread.sleep(10_500);
-
+        assertThrows(InvalidTokenException.class, () -> verifier.verify(token), "keys were read just now");
+        seconds.addAndGet(RealmKeys.MIN_SECONDS_BETWEEN_REQUESTS);
         assertEquals("admin", verifier.verify(token).get("preferred_username"));
-        assertThrows(InvalidTokenException.class, () -> verifier.verify(realm.token()), "old key");
+        assertEquals("admin", verifier.verify(realm.token()).get("preferred_username"));
+    }
+
+    @Test
+    void removedSigningKey() throws Exception {
+        verifier.verify(realm.token());
+        realm.removeKeys();
+        seconds.addAndGet(RealmKeys.MAX_AGE_SECONDS - 1);
+        verifier.verify(realm.token());
+        seconds.addAndGet(1);
+        assertThrows(InvalidTokenException.class, () -> verifier.verify(realm.token()));
     }
 
     @Test
     void unknownKeysDoNotOverloadKeycloak() throws Exception {
         verifier.verify(realm.token());
-        for (int i = 0; i < 100; i++) {
-            final String token = token("RS256", "SHA256withRSA", "unknown" + i, realm.signingKey.getPrivate(), claims());
-            assertThrows(InvalidTokenException.class, () -> verifier.verify(token));
+        for (final boolean available : new boolean[]{true, false}) {
+            realm.available = available;
+            seconds.addAndGet(RealmKeys.MIN_SECONDS_BETWEEN_REQUESTS);
+            realm.keyRequests.set(0);
+
+            assertEquals(50, countRefused(parallel(50, this::unknownKey)));
+            assertEquals(1, realm.keyRequests.get(), "Keycloak available: " + available);
         }
+    }
+
+    @Test
+    void slowKeycloakDoesNotBlock() throws Exception {
+        verifier.verify(realm.token());
+        realm.delayMillis = 4_000;
+        realm.keyRequests.set(0);
+        seconds.addAndGet(RealmKeys.MAX_AGE_SECONDS);
+
+        final long start = System.nanoTime();
+        final Future<List<Object>> forged = Executors.newSingleThreadExecutor().submit(() -> parallel(50, this::unknownKey));
+        while (realm.keyRequests.get() == 0) {
+            Thread.sleep(10);
+        }
+        final long known = System.nanoTime();
+        assertEquals("admin", verifier.verify(realm.token()).get("preferred_username"));
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - known) < 1_000, "known key had to wait");
+
+        assertEquals(50, countRefused(forged.get()));
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 8_000, "requests ran one after the other");
         assertEquals(1, realm.keyRequests.get());
     }
 
     @Test
-    void keycloakNotAvailable() throws Exception {
+    void keycloakNotAvailableAtFirst() throws Exception {
         realm.available = false;
-        assertThrows(IOException.class, () -> KeycloakTokenVerifier.ofRealm(realm.serverUrl(), "r"));
-        assertTrue(assertThrows(InvalidTokenException.class, () -> verifier.verify(realm.token())).isKeysUnavailable());
+        final InvalidTokenException ex = assertThrows(InvalidTokenException.class, () -> verifier.verify(realm.token()));
+        assertEquals("The keys of the realm are not available", ex.getMessage());
 
         realm.available = true;
+        seconds.addAndGet(RealmKeys.MIN_SECONDS_BETWEEN_FIRST_REQUESTS);
         assertEquals("admin", verifier.verify(realm.token()).get("preferred_username"));
+    }
 
+    @Test
+    void knownKeysAreKeptWhileKeycloakIsNotAvailable() throws Exception {
+        verifier.verify(realm.token());
         realm.available = false;
-        assertEquals("admin", verifier.verify(realm.token()).get("preferred_username"), "known keys are kept");
+        realm.keyRequests.set(0);
+        for (int hour = 1; hour <= 3; hour++) {
+            seconds.addAndGet(3600);
+            assertEquals("admin", verifier.verify(realm.token()).get("preferred_username"));
+            assertEquals(hour, realm.keyRequests.get(), "Keycloak was asked");
+        }
     }
 
     @Test
     void unknownRealm() {
-        assertThrows(IOException.class, () -> KeycloakTokenVerifier.ofRealm(realm.serverUrl(), "other"));
+        assertThrows(InvalidTokenException.class, () -> verifier("other").verify(realm.token()));
+    }
+
+    private Object unknownKey() {
+        try {
+            return verifier.verify(token("RS256", "SHA256withRSA", "unknown", realm.signingKey.getPrivate(), claims()));
+        } catch (InvalidTokenException ex) {
+            return ex;
+        }
+    }
+
+    private static long countRefused(final List<Object> results) {
+        return results.stream().filter(result -> result instanceof InvalidTokenException).count();
+    }
+
+    private static List<Object> parallel(final int count, final Callable<Object> call) throws Exception {
+        final ExecutorService threads = Executors.newFixedThreadPool(count);
+        try {
+            final List<Object> results = new ArrayList<>();
+            for (final Future<Object> future : threads.invokeAll(IntStream.range(0, count).mapToObj(i -> call).collect(Collectors.toList()))) {
+                results.add(future.get());
+            }
+            return results;
+        } finally {
+            threads.shutdownNow();
+        }
     }
 
     private Executable accepted(final String name, final String token) {
@@ -194,7 +293,6 @@ class KeycloakTokenVerifierTest {
         return () -> {
             final InvalidTokenException ex = assertThrows(InvalidTokenException.class, () -> verifier.verify(token), name);
             assertEquals(outsideValidity, ex.isOutsideValidity(), name);
-            assertFalse(ex.isKeysUnavailable(), name);
             assertEquals(null, ex.getCause(), name);
             for (final String part : token.split("\\.")) {
                 assertTrue(part.length() < 10 || !ex.toString().contains(part), name + ": token in the message");

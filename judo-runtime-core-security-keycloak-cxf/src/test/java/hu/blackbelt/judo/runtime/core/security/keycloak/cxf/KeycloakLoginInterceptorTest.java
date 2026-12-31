@@ -46,6 +46,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * JNG-6564
@@ -66,8 +67,12 @@ class KeycloakLoginInterceptorTest {
         actor.setName("Actor");
         model.getEClassifiers().add(actor);
         AsmUtils.addExtensionAnnotation(actor, "realm", "r");
+        final EClass otherActor = EcoreFactory.eINSTANCE.createEClass();
+        otherActor.setName("OtherActor");
+        model.getEClassifiers().add(otherActor);
+        AsmUtils.addExtensionAnnotation(otherActor, "realm", "other");
         interceptor = KeycloakLoginInterceptor.builder()
-                .realmExtractor(request -> Optional.of(actor))
+                .realmExtractor(request -> Optional.of("/other".equals(request.getPathInfo()) ? otherActor : actor))
                 .asmModel(asmModel)
                 .openIdConfigurationProvider(stub(OpenIdConfigurationProvider.class, Map.of("getServerUrl", realm.serverUrl())))
                 .transformationTraceService(stub(TransformationTraceService.class, Map.of()))
@@ -103,11 +108,27 @@ class KeycloakLoginInterceptorTest {
     }
 
     @Test
-    void keycloakNotAvailableAtFirst() {
+    void keycloakNotAvailableAtFirst() throws Exception {
         realm.available = false;
         assertThrows(AuthenticationException.class, () -> handle("Bearer " + realm.token()));
         realm.available = true;
+        Thread.sleep(1_100);
         assertEquals("admin", handle("Bearer " + realm.token()).get(SecurityContext.class).getUserPrincipal().getName());
+    }
+
+    @Test
+    void realmsDoNotBlockEachOther() throws Exception {
+        handle("Bearer " + realm.token());
+        realm.delayMillis = 3_000;
+        final Thread otherRealm = new Thread(() -> assertThrows(AuthenticationException.class, () -> handle("Bearer " + realm.token(), "/other")));
+        otherRealm.start();
+        Thread.sleep(500);
+
+        final long start = System.nanoTime();
+        handle("Bearer " + realm.token());
+        assertTrue(System.nanoTime() - start < 1_000_000_000L);
+        assertTrue(otherRealm.isAlive());
+        otherRealm.join();
     }
 
     @Test
@@ -117,8 +138,14 @@ class KeycloakLoginInterceptorTest {
     }
 
     private Message handle(final String authorization) {
+        return handle(authorization, "/actor");
+    }
+
+    private Message handle(final String authorization, final String path) {
         final Message message = new MessageImpl();
-        message.put("HTTP.REQUEST", stub(HttpServletRequest.class, authorization != null ? Map.of("getHeader", authorization) : Map.of()));
+        message.put("HTTP.REQUEST", stub(HttpServletRequest.class, authorization != null
+                ? Map.of("getHeader", authorization, "getPathInfo", path)
+                : Map.of("getPathInfo", path)));
         interceptor.handleMessage(message);
         return message;
     }

@@ -47,8 +47,8 @@ import org.osgi.service.component.annotations.*;
 import org.slf4j.MDC;
 
 import javax.servlet.http.HttpServletRequest;
-import java.io.IOException;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -100,15 +100,6 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
         asmUtils = new AsmUtils(asmModel.getResourceSet());
     }
 
-    private synchronized KeycloakTokenVerifier getTokenVerifier(final String realm) throws IOException {
-        KeycloakTokenVerifier tokenVerifier = tokenVerifiers.get(realm);
-        if (tokenVerifier == null) {
-            tokenVerifier = KeycloakTokenVerifier.ofRealm(authServerUrl, realm);
-            tokenVerifiers.put(realm, tokenVerifier);
-        }
-        return tokenVerifier;
-    }
-
     public void handleMessage(final Message message) {
         HttpServletRequest request = (HttpServletRequest) message.get("HTTP.REQUEST");
         final Optional<EClass> actorType = realmExtractor.extractActorType(request);
@@ -118,7 +109,9 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
             final Optional<String> bearerToken = extractBearerToken(request);
             if (bearerToken != null && bearerToken.isPresent()) {
                 try {
-                    final Map<String, Object> token = getTokenVerifier(realm.get()).verify(bearerToken.get());
+                    final Map<String, Object> token = tokenVerifiers
+                            .computeIfAbsent(realm.get(), name -> new KeycloakTokenVerifier(authServerUrl, name))
+                            .verify(bearerToken.get());
 
                     // map token (Keycloak) data to actor attributes
                     final EMap<String, EAttribute> mapping = ECollections.asEMap(actorType.get().getEAllAttributes().stream()
@@ -128,8 +121,14 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
                     if (usernameClaim != null && "USERNAME".equals(AsmUtils.getExtensionAnnotationValue(usernameClaim, "claim", true).orElse("-"))) {
                         mapping.put("preferred_username", usernameClaim);
                     }
-                    final Map<String, Object> attributes = token.entrySet().stream()
-                            .collect(Collectors.toMap(e -> mapping.containsKey(e.getKey()) ? mapping.get(e.getKey()).getName() : e.getKey(), e -> e.getValue()));
+                    // a mapped attribute wins over another claim that has the name of the attribute
+                    final Map<String, Object> attributes = new HashMap<>(token);
+                    attributes.keySet().removeAll(mapping.keySet());
+                    token.forEach((claim, value) -> {
+                        if (mapping.containsKey(claim)) {
+                            attributes.put(mapping.get(claim).getName(), value);
+                        }
+                    });
 
                     final String resolvedClient = resolveClient((String) token.get(CLIENT_CLAIM));
 
@@ -144,11 +143,7 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
                                     .build())
                             .build());
                 } catch (KeycloakTokenVerifier.InvalidTokenException ex) {
-                    if (ex.isKeysUnavailable()) {
-                        log.error("Authentication failed: {}", ex.getMessage());
-                    } else {
-                        log.info("Authentication failed: {}", ex.getMessage());
-                    }
+                    log.info("Authentication failed: {}", ex.getMessage());
                     if (ex.isOutsideValidity()) {
                         throw new AuthenticationRequiredException(ValidationResult.builder()
                                 .code("ACCESS_TOKEN_EXPIRED")
@@ -156,7 +151,7 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
                                 .build());
                     }
                     throw new AuthenticationException("Authentication failed");
-                } catch (IOException | RuntimeException ex) {
+                } catch (RuntimeException ex) {
                     log.error("Authentication failed", ex);
                     throw new AuthenticationException("Authentication failed");
                 }

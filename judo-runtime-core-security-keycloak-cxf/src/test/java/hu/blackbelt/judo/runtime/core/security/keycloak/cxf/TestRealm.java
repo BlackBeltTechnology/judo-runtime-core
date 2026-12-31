@@ -41,6 +41,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Stands in for the realm <code>r</code> of a Keycloak server. Tokens are built without jose4j. */
@@ -52,9 +54,11 @@ class TestRealm implements AutoCloseable {
     final KeyPair signingKey = rsa();
     final AtomicInteger keyRequests = new AtomicInteger();
     volatile boolean available = true;
+    volatile long delayMillis;
 
     private final List<Map<String, Object>> keys = new CopyOnWriteArrayList<>();
     private final HttpServer server;
+    private final ExecutorService threads = Executors.newCachedThreadPool();
 
     TestRealm() throws IOException {
         addKey("k1", signingKey, "sig", "RS256");
@@ -65,6 +69,10 @@ class TestRealm implements AutoCloseable {
             keyRequests.incrementAndGet();
             answer(exchange, Map.of("keys", new ArrayList<>(keys)));
         });
+        server.createContext("/auth/realms/other", exchange -> {
+            answer(exchange, Map.of("error", "Realm does not exist"));
+        });
+        server.setExecutor(threads);
         server.start();
     }
 
@@ -73,9 +81,13 @@ class TestRealm implements AutoCloseable {
     }
 
     void addKey(final String kid, final KeyPair pair, final String use, final String algorithm) {
+        keys.add(jwk(kid, pair, use, algorithm));
+    }
+
+    static Map<String, Object> jwk(final String kid, final KeyPair pair, final String use, final String algorithm) {
         final RSAPublicKey key = (RSAPublicKey) pair.getPublic();
-        keys.add(Map.of("kid", kid, "kty", "RSA", "use", use, "alg", algorithm,
-                "n", base64(key.getModulus()), "e", base64(key.getPublicExponent())));
+        return Map.of("kid", kid, "kty", "RSA", "use", use, "alg", algorithm,
+                "n", base64(key.getModulus()), "e", base64(key.getPublicExponent()));
     }
 
     void removeKeys() {
@@ -103,7 +115,10 @@ class TestRealm implements AutoCloseable {
     }
 
     static String token(final String algorithm, final String javaAlgorithm, final String kid, final PrivateKey key, final Map<String, Object> claims) {
-        final String content = content(algorithm, kid, claims);
+        return sign(content(algorithm, kid, claims), javaAlgorithm, key);
+    }
+
+    static String sign(final String content, final String javaAlgorithm, final PrivateKey key) {
         try {
             final Signature signature = Signature.getInstance(javaAlgorithm);
             signature.initSign(key);
@@ -119,13 +134,21 @@ class TestRealm implements AutoCloseable {
         if (kid != null) {
             header.put("kid", kid);
         }
+        return content(header, claims);
+    }
+
+    static String content(final Map<String, Object> header, final Map<String, Object> claims) {
         return base64(json(header)) + "." + base64(json(claims));
     }
 
     static KeyPair rsa() {
+        return rsa(2048);
+    }
+
+    static KeyPair rsa(final int bits) {
         try {
             final KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-            generator.initialize(2048);
+            generator.initialize(bits);
             return generator.generateKeyPair();
         } catch (GeneralSecurityException ex) {
             throw new IllegalStateException(ex);
@@ -151,6 +174,13 @@ class TestRealm implements AutoCloseable {
 
     private void answer(final HttpExchange exchange, final Object value) throws IOException {
         final byte[] body = json(value);
+        if (delayMillis > 0) {
+            try {
+                Thread.sleep(delayMillis);
+            } catch (InterruptedException ex) {
+                return;
+            }
+        }
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(available ? 200 : 503, body.length);
         exchange.getResponseBody().write(body);
@@ -159,6 +189,7 @@ class TestRealm implements AutoCloseable {
 
     @Override
     public void close() {
+        threads.shutdownNow();
         server.stop(0);
     }
 }

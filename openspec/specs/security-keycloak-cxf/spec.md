@@ -8,6 +8,7 @@ The security-keycloak-cxf module integrates Keycloak OAuth2/OpenID Connect authe
 ### Key Classes
 - `KeycloakLoginInterceptor` -- a CXF `AbstractPhaseInterceptor<Message>` running in the `UNMARSHAL` phase. It extracts the actor type via `RealmExtractor`, obtains the Keycloak realm from ASM annotations, verifies the Bearer token with `KeycloakTokenVerifier`, maps token claims to actor attributes via `TransformationTraceService` attribute bindings, and sets the CXF `SecurityContext` with a `JudoPrincipal`.
 - `KeycloakTokenVerifier` -- checks the access tokens of one realm with `jose4j`: RSA signature with a current key of the realm, issuer, subject, type `Bearer`, expiration time.
+- `RealmKeys` -- issuer and signing keys of one realm, with limited requests to Keycloak.
 - `KeycloakSecurityContext` -- implements CXF `SecurityContext`, holding the `JudoPrincipal` and implementing `isUserInRole` by comparing the role to the `azp` (authorized party) claim from the access token.
 
 ### Integration Points
@@ -43,7 +44,8 @@ The security-keycloak-cxf module integrates Keycloak OAuth2/OpenID Connect authe
 
 #### Scenario: Many tokens with unknown keys
 - **WHEN** many requests have tokens with unknown keys
-- **THEN** Keycloak is asked for its keys at most once in 10 seconds
+- **THEN** Keycloak is asked for its keys at most once in 10 seconds, also if it does not answer
+- **AND** requests with known keys do not wait for it
 
 #### Scenario: Missing authorization header
 - **GIVEN** an HTTP request without an Authorization header targeting a realm-protected endpoint

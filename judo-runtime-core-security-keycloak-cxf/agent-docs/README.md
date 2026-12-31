@@ -120,7 +120,7 @@ HTTP Request
 
 The audience is not checked.
 
-Issuer and address of the keys come from `<server>/realms/<realm>/.well-known/openid-configuration`, read at the first login. A new signing key of the realm works without a restart. Tokens with unknown keys cause at most one request to Keycloak in 10 seconds. RSA keys have to be at least 2048 bits long.
+Issuer and address of the keys come from `<server>/realms/<realm>/.well-known/openid-configuration`, read at the first login (`RealmKeys`). A new signing key of the realm works without a restart, a removed one is accepted for at most 5 minutes. Known keys are kept while Keycloak is not available. Tokens with unknown keys cause at most one request to Keycloak in 10 seconds, also if the request fails. RSA keys have to be at least 2048 bits long.
 
 ## Claim Mapping
 
