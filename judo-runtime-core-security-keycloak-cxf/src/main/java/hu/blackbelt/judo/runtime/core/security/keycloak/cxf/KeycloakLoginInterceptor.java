@@ -20,7 +20,6 @@ package hu.blackbelt.judo.runtime.core.security.keycloak.cxf;
  * #L%
  */
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import hu.blackbelt.judo.dao.api.ValidationResult;
 import hu.blackbelt.judo.dispatcher.api.JudoPrincipal;
 import hu.blackbelt.judo.meta.asm.runtime.AsmModel;
@@ -44,21 +43,12 @@ import org.eclipse.emf.common.util.ECollections;
 import org.eclipse.emf.common.util.EMap;
 import org.eclipse.emf.ecore.EAttribute;
 import org.eclipse.emf.ecore.EClass;
-import org.keycloak.adapters.KeycloakDeployment;
-import org.keycloak.adapters.KeycloakDeploymentBuilder;
-import org.keycloak.adapters.rotation.AdapterTokenVerifier;
-import org.keycloak.common.VerificationException;
-import org.keycloak.exceptions.TokenNotActiveException;
-import org.keycloak.jose.jws.JWSInput;
-import org.keycloak.jose.jws.JWSInputException;
-import org.keycloak.representations.AccessToken;
-import org.keycloak.representations.adapters.config.AdapterConfig;
 import org.osgi.service.component.annotations.*;
 import org.slf4j.MDC;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.io.IOException;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -69,6 +59,8 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
 
     private static final String AUTHORIZATION = "Authorization";
     private static final String BEARER = "Bearer";
+    private static final String CLIENT_CLAIM = "azp";
+    private static final String USERNAME_CLAIM = "preferred_username";
 
     RealmExtractor realmExtractor;
 
@@ -80,9 +72,7 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
 
     private String authServerUrl;
 
-    private Map<String, KeycloakDeployment> keycloakDeploymentMap = new ConcurrentHashMap<>();
-
-    private final ObjectMapper tokenObjectMapper = new ObjectMapper();
+    private final Map<String, KeycloakTokenVerifier> tokenVerifiers = new ConcurrentHashMap<>();
 
     public KeycloakLoginInterceptor() {
         super(Phase.UNMARSHAL);
@@ -108,27 +98,6 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
         this.authServerUrl = openIdConfigurationProvider.getServerUrl();
         this.clientToActorMap = clientToActorMap;
         asmUtils = new AsmUtils(asmModel.getResourceSet());
-        keycloakDeploymentMap.clear();
-    }
-
-    private synchronized KeycloakDeployment getKeycloakDeployment(final String realm, final String resource) {
-        final KeycloakDeployment keycloakDeployment;
-        if (keycloakDeploymentMap.containsKey(realm)) {
-            keycloakDeployment = keycloakDeploymentMap.get(realm);
-        } else {
-            final AdapterConfig adapterConfig = new AdapterConfig();
-            adapterConfig.setConnectionPoolSize(10);
-            adapterConfig.setAuthServerUrl(authServerUrl);
-            adapterConfig.setRealm(realm);
-            adapterConfig.setResource(resource);
-            adapterConfig.setSslRequired("external");
-            adapterConfig.setPublicClient(true);
-            adapterConfig.setConfidentialPort(0);
-            keycloakDeployment = KeycloakDeploymentBuilder.build(adapterConfig);
-            keycloakDeploymentMap.put(realm, keycloakDeployment);
-        }
-
-        return keycloakDeployment;
     }
 
     public void handleMessage(final Message message) {
@@ -139,12 +108,10 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
         if (realm.isPresent()) {
             final Optional<String> bearerToken = extractBearerToken(request);
             if (bearerToken != null && bearerToken.isPresent()) {
-                final KeycloakDeployment keycloakDeployment = getKeycloakDeployment(realm.get(), AsmUtils.getClassifierFQName(actorType.get()));
-                JWSInput jws = null;
                 try {
-                    jws = new JWSInput(bearerToken.get());
-                    final AccessToken accessToken = AdapterTokenVerifier.verifyToken(bearerToken.get(), keycloakDeployment);
-                    final Map<String, Object> token = tokenObjectMapper.readValue(jws.getContent(), Map.class);
+                    final Map<String, Object> token = tokenVerifiers
+                            .computeIfAbsent(realm.get(), name -> new KeycloakTokenVerifier(authServerUrl, name))
+                            .verify(bearerToken.get());
 
                     // map token (Keycloak) data to actor attributes
                     final EMap<String, EAttribute> mapping = ECollections.asEMap(actorType.get().getEAllAttributes().stream()
@@ -152,41 +119,55 @@ public class KeycloakLoginInterceptor extends AbstractPhaseInterceptor<Message> 
                     // username is added to token as preferred_username by Keycloak
                     final EAttribute usernameClaim = mapping.get("username");
                     if (usernameClaim != null && "USERNAME".equals(AsmUtils.getExtensionAnnotationValue(usernameClaim, "claim", true).orElse("-"))) {
-                        mapping.put("preferred_username", usernameClaim);
+                        mapping.put(USERNAME_CLAIM, usernameClaim);
                     }
-                    final Map<String, Object> attributes = token.entrySet().stream()
-                            .collect(Collectors.toMap(e -> mapping.containsKey(e.getKey()) ? mapping.get(e.getKey()).getName() : e.getKey(), e -> e.getValue()));
+                    final Map<String, Object> attributes = attributes(token, mapping);
 
-                    final String resolvedClient = resolveClient(accessToken.getIssuedFor());
+                    final String resolvedClient = resolveClient((String) token.get(CLIENT_CLAIM));
 
-                    MDC.put("user", accessToken.getPreferredUsername());
+                    final String username = (String) token.get(USERNAME_CLAIM);
+                    MDC.put("user", username);
                     message.put(SecurityContext.class, KeycloakSecurityContext.builder()
                             .userPrincipal(JudoPrincipal.builder()
-                                    .name(accessToken.getPreferredUsername())
+                                    .name(username)
                                     .realm(realm.get())
                                     .client(resolvedClient)
                                     .attributes(Collections.unmodifiableMap(attributes))
                                     .build())
                             .build());
-                } catch (TokenNotActiveException ex) {
+                } catch (KeycloakTokenVerifier.InvalidTokenException ex) {
                     log.info("Authentication failed: {}", ex.getMessage());
-                    if (log.isDebugEnabled()) {
-                        log.debug("Bearer token: {}", bearerToken.get());
-                        if (jws != null) {
-                            log.debug("Decoded access token: {}", jws.readContentAsString());
-                        }
+                    if (ex.isOutsideValidity()) {
+                        throw new AuthenticationRequiredException(ValidationResult.builder()
+                                .code("ACCESS_TOKEN_EXPIRED")
+                                .level(ValidationResult.Level.ERROR)
+                                .build());
                     }
-
-                    throw new AuthenticationRequiredException(ValidationResult.builder()
-                            .code("ACCESS_TOKEN_EXPIRED")
-                            .level(ValidationResult.Level.ERROR)
-                            .build());
-                } catch (VerificationException | JWSInputException | IOException | RuntimeException ex) {
+                    throw new AuthenticationException("Authentication failed");
+                } catch (RuntimeException ex) {
                     log.error("Authentication failed", ex);
                     throw new AuthenticationException("Authentication failed");
                 }
             }
         }
+    }
+
+    /**
+     * Claims by the name of the attribute they are mapped to, the other claims by their own name.
+     */
+    static Map<String, Object> attributes(final Map<String, Object> token, final EMap<String, EAttribute> mapping) {
+        final Map<String, Object> attributes = new HashMap<>(token);
+        attributes.keySet().removeAll(mapping.keySet());
+        token.forEach((claim, value) -> {
+            if (mapping.containsKey(claim)) {
+                attributes.put(mapping.get(claim).getName(), value);
+            }
+        });
+        // the actor has to be the user the principal is named after, also if the token has a claim "username"
+        if (mapping.containsKey(USERNAME_CLAIM) && token.containsKey(USERNAME_CLAIM)) {
+            attributes.put(mapping.get(USERNAME_CLAIM).getName(), token.get(USERNAME_CLAIM));
+        }
+        return attributes;
     }
 
     private static Optional<String> extractBearerToken(final HttpServletRequest httpServletRequest) {

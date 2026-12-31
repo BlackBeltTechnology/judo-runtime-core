@@ -126,7 +126,7 @@ public class FilterJoinProcessor {
                                                                                                     .build())
                                                                            .outer(true)
                                                                            .columnName(RdbmsAliasUtil.getOptionalParentIdColumnAlias(f.getSubSelect().getContainer()))
-                                                                           .partnerTable(f.getSubSelect().getNavigationJoins().isEmpty() ? null : getPartnerTable(f.getSubSelect(), joinedOwner))
+                                                                           .partnerTable(f.getSubSelect().getNavigationJoins().isEmpty() ? null : ContainerReferenceUtil.getAggregationPartner(f.getSubSelect(), joinedOwner))
                                                                            .partnerColumnName(f.getSubSelect().getNavigationJoins().isEmpty() ? null : StatementExecutor.ID_COLUMN_NAME)
                                                                            .alias(f.getSubSelect().getAlias())
                                                                            .build())
@@ -147,16 +147,6 @@ public class FilterJoinProcessor {
         joins.addAll(newJoinsList.subList(0, sizeOfJoinsBeforeFilterJoins));
         joins.addAll(newJoinsList.subList(sizeOfJoinsAfterFilterJoins, sizeOfJoinsAfterAncestors));
         joins.addAll(newJoinsList.subList(sizeOfJoinsBeforeFilterJoins, sizeOfJoinsAfterFilterJoins));
-    }
-
-    /**
-     * An aggregation that starts from the outer record of the query ({@code self}) belongs to that record, not to the
-     * filtered one, i.e. {@code M::Ball!filter(b | self.favourites!count() > 0)}.
-     */
-    private static Node getPartnerTable(final SubSelect aggregation, final Node joinedOwner) {
-        return joinedOwner != null && Objects.equals(aggregation.getBase(), joinedOwner)
-                ? joinedOwner
-                : aggregation.getContainer();
     }
 
     private static Collection<Join> getPartnerJoins(Join join) {

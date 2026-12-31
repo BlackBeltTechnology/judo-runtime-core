@@ -66,3 +66,5 @@ Owner (`self`) used only by filter: joined once by `IN (:parentIds)`, parent ID 
 Navigation from all records: subselect filters skipped here, aggregation joined without parent ID, no `DISTINCT` if navigation is sorted. See change: JNG-6523
 
 `count`: no `ORDER BY`, databases reject sort keys that are not aggregated. See change: JNG-6554
+
+Ordering of all records: aggregations of sort key (`OrderingUtil.getAggregations`) joined, partner by `ContainerReferenceUtil.getAggregationPartner`. See change: JNG-6563
