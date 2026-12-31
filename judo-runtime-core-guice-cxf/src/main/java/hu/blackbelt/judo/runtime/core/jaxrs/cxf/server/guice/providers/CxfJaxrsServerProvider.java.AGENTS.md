@@ -23,5 +23,5 @@ Contracts:
   `wadl.service.description.available` only when the corresponding injected booleans are non-null.
 - `MetricsFeature`/`LoggingFeature` are added or removed from the factory features per
   `metricsEnabled`/`loggingEnabled` (both default to `true`). `LoggingFeature` comes from
-  `HeaderMaskingEventSender.loggingFeature()`: no login token in the log. See change: JNG-6566.
+  `HeaderMaskingEventSender.loggingFeature()`: values of 5 sensitive headers are masked, bodies are not. See change: JNG-6566.
 - Interceptor and provider names are only logged, never validated.
