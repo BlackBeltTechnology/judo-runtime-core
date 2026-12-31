@@ -42,7 +42,7 @@ flowchart TB
             CORS["CrossOriginResourceSharingFilter"]
             CONTENT["SetDefaultContentTypeFilter"]
             EXC_MAP["ExceptionMappers"]
-            JSON["JacksonJaxbJsonProvider"]
+            JSON["JacksonXmlBindJsonProvider"]
             PAYLOAD["PayloadMessageBodyWriter"]
         end
     end
@@ -359,7 +359,7 @@ import org.apache.cxf.phase.AbstractPhaseInterceptor;
 import org.apache.cxf.phase.Phase;
 import org.apache.cxf.security.SecurityContext;
 
-import javax.ws.rs.core.Response;
+import jakarta.ws.rs.core.Response;
 
 public class CustomAuthorizationInterceptor extends AbstractPhaseInterceptor<Message> {
     

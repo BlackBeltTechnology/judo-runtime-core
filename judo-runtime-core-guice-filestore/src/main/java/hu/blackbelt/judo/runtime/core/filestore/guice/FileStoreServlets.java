@@ -27,10 +27,10 @@ import hu.blackbelt.osgi.filestore.security.api.TokenValidator;
 import hu.blackbelt.osgi.filestore.servlet.DownloadServlet;
 import hu.blackbelt.osgi.filestore.servlet.FileStoreServletSettings;
 import hu.blackbelt.osgi.filestore.servlet.UploadServlet;
-import org.eclipse.jetty.servlet.ServletHolder;
+import org.eclipse.jetty.ee10.servlet.ServletHolder;
 
 import javax.inject.Inject;
-import javax.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServlet;
 
 /** Mounts {@code /<name>/upload} and {@code /<name>/download}. Both always require a token, as on Karaf. */
 class FileStoreServlets {

@@ -96,8 +96,8 @@ sequenceDiagram
 | Code Generation | Lombok | 1.18.48 |
 | DI (primary) | Google Guice | 5.1.0 |
 | DI (alternative) | Spring Boot | 3.5.0 |
-| REST | Apache CXF | 3.6.2 |
-| Servlet Container | Jetty | 10.0.24 |
+| REST | Apache CXF | 4.2.5 (Jakarta) |
+| Servlet Container | Jetty | 12.1.14 (EE 10) |
 | Production DB | PostgreSQL | 42.7.7 (driver) |
 | Dev/Test DB | HSQLDB | 2.6.1 |
 | Connection Pool | HikariCP | 5.0.0 |
