@@ -325,8 +325,10 @@ public class RdbmsResultSet extends RdbmsField {
                         .outer(true)
                         .columnName(RdbmsAliasUtil.getOptionalParentIdColumnAlias(s.getContainer()))
                         .partnerTable(s.getNavigationJoins().isEmpty() ||
+                                ContainerReferenceUtil.navigatesFromAllRecords(s) ||
                                 isStaticQueryWhichReturnsPrimitive.test(s) ? null : s.getContainer())
                         .partnerColumnName(s.getNavigationJoins().isEmpty() ||
+                                ContainerReferenceUtil.navigatesFromAllRecords(s) ||
                                 isStaticQueryWhichReturnsPrimitive.test(s)  ? null : StatementExecutor.ID_COLUMN_NAME)
                         .alias(s.getAlias())
                         .build())
@@ -353,9 +355,10 @@ public class RdbmsResultSet extends RdbmsField {
     }
 
     private void addNavigationJoins(RdbmsBuilderContext builderContext, final boolean withoutFeatures) {
-        if (query.getContainer() != null &&
+        final boolean parentIdSelected = query.getContainer() != null &&
                 (group || !query.getSelect().isAggregated()) &&
-                !skipParents && !query.getSelect().isSingleColumnedSelect()) {
+                !skipParents && !query.getSelect().isSingleColumnedSelect();
+        if (parentIdSelected) {
             // add parent ID to result set that will be used to move result records under their container records
             columns.add(RdbmsColumn.builder()
                     .partnerTablePrefix(AGGREGATE_PREFIX)
@@ -370,10 +373,26 @@ public class RdbmsResultSet extends RdbmsField {
                         .builderContext(builderContext)
                         .query(query)
                         .withoutFeatures(withoutFeatures)
+                        .parentIdSelected(parentIdSelected)
                         .build();
         orderBys.addAll(navigationJoin.getExposedOrderBys());
 
         joins.add(navigationJoin);
+
+        if (owner != null && ContainerReferenceUtil.navigatesFromAllRecords(query)) {
+            conditions.add(RdbmsFunction.builder()
+                    .pattern("{0} = {1}")
+                    .parameter(RdbmsColumn.builder()
+                            .partnerTablePrefix(AGGREGATE_PREFIX)
+                            .partnerTable(query)
+                            .columnName(getParentIdColumnAlias(owner))
+                            .build())
+                    .parameter(RdbmsColumn.builder()
+                            .partnerTable(owner)
+                            .columnName(StatementExecutor.ID_COLUMN_NAME)
+                            .build())
+                    .build());
+        }
     }
 
     private void addFilterJoins(RdbmsBuilderContext resultSetBuilderContext) {
@@ -386,7 +405,9 @@ public class RdbmsResultSet extends RdbmsField {
                         (query.getPartner() == null &&
                                 query.eContainer() == null);
 
-        for (Filter filter : query.getFilters()) {
+        // filters before a navigation are evaluated by the navigation
+        final List<Filter> filters = ContainerReferenceUtil.navigatesFromAllRecords(query) ? Collections.emptyList() : query.getFilters();
+        for (Filter filter : filters) {
             rdbmsBuilder.addFilterJoinsAndConditions(
                     FilterJoinProcessorParameters.builder()
                             .joins(joins)
@@ -734,7 +755,10 @@ public class RdbmsResultSet extends RdbmsField {
                 multiplePaths = true;
             }
         }
-        final boolean addDistinct = query.getLimit() != null && multiplePaths && skipParents;
+        // a navigation from all records returns a record once, and its sort key is not a selected column (not allowed with DISTINCT)
+        final boolean sortedNavigationFromAllRecords = ContainerReferenceUtil.navigatesFromAllRecords(query) &&
+                query.getNavigationJoins().stream().anyMatch(j -> !j.getOrderBys().isEmpty());
+        final boolean addDistinct = query.getLimit() != null && multiplePaths && skipParents && !sortedNavigationFromAllRecords;
 
         final String sql = getSelect(addDistinct, resultContext) +
                 getBaseTableName(prefix, rdbmsBuilder.getDialect().getDualTable()) +

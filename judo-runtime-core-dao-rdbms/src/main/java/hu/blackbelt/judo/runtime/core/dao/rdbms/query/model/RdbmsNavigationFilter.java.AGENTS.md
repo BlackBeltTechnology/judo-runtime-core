@@ -44,3 +44,5 @@ is computed in map order.
   unconditionally, so a filter detached from the query tree throws.
 - The subquery correlates on `StatementExecutor.ID_COLUMN_NAME` on both sides — a filter
   whose partner table has no ID column cannot be expressed here.
+
+Optional `partner`: node whose ID filter matches. See change: JNG-6523
