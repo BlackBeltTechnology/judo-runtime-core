@@ -27,6 +27,7 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilderContext;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.model.*;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.processor.JoinProcessParameters;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.ContainerReferenceUtil;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.OrderingUtil;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.RdbmsAliasUtil;
 import lombok.Builder;
 import lombok.Getter;
@@ -166,7 +167,7 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
         }
         subJoins.addAll(navigationJoins);
 
-        final Collection<SubSelect> aggregations = new ArrayList<>();
+        final Collection<SubSelect> aggregations = new LinkedHashSet<>();
 
         final Join lastJoin = getLastJoin();
 
@@ -200,12 +201,7 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
                     ));
                 }
 
-                if (orderBy.getFeature() instanceof SubSelectFeature) {
-                    final SubSelect subSelect = ((SubSelectFeature) orderBy.getFeature()).getSubSelect();
-                    checkArgument(subSelect.getSelect().isAggregated(),
-                            "SubSelect feature must be aggregated");
-                    aggregations.add(subSelect);
-                }
+                aggregations.addAll(OrderingUtil.getAggregations(orderBy));
 
                 final List<RdbmsOrderBy> newOrderBys = rdbmsBuilder
                         .mapFeatureToRdbms(orderBy.getFeature(), navigationBuilderContext)
