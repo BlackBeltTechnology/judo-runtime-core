@@ -1235,7 +1235,8 @@ public class SelectStatementExecutor extends StatementExecutor {
                 if (ids.size() == 1 ||
                         (Objects.equals(subSelect.getBase(), query.getSelect()) ||
                                 query.getSelect().getAllJoins().contains(subSelect.getBase())) &&
-                                subSelect.getLimit() == null) {
+                                subSelect.getLimit() == null &&
+                                !ContainerReferenceUtil.usesContainerInOrdering(subSelect)) {
                     executeSubQuery(jdbcTemplate, query, subSelect, newReferenceChain, results, ids, mask, queryParameters, subSelectStack);
                 } else {
                     for (Serializable id : ids) {

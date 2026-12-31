@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CreationHelper;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.eclipse.emf.ecore.*;
 import org.jxls.area.XlsArea;
@@ -104,21 +105,6 @@ public class JxlExportUtil {
         return transformed;
     }
 
-    private static InputStream convertOutputStreamIntoInputStream (ByteArrayOutputStream outputStream) throws IOException {
-        PipedInputStream in = new PipedInputStream();
-        final PipedOutputStream out = new PipedOutputStream(in);
-        new Thread(() -> {
-            try {
-                outputStream.writeTo(out);
-                out.close();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        }).start();
-
-        return in;
-    }
-
     /** Timestamps are written in the default zone of the JVM. */
     public static void createExcelExport(AsmModel asmModel, String sheetName, OutputStream outputStream, List<Payload> list, Map<String, EClassifier> targetTypes, List<String> attributes) throws IOException {
         createExcelExport(asmModel, sheetName, outputStream, list, targetTypes, attributes, ZoneId.systemDefault());
@@ -126,35 +112,25 @@ public class JxlExportUtil {
 
     public static void createExcelExport(AsmModel asmModel, String sheetName, OutputStream outputStream, List<Payload> list, Map<String, EClassifier> targetTypes, List<String> attributes, ZoneId zoneId) throws IOException {
         Workbook workbook = new XSSFWorkbook();
-        createTemplateSheet(workbook, sheetName, targetTypes, attributes, list.size() == 0);
+        final int columns = createTemplateSheet(workbook, sheetName, targetTypes, attributes, list.isEmpty());
 
-        if (targetTypes.size() > 0) {
-                char column = ((char) ((int) 'A' + targetTypes.size()));
-                int columns = 0;
+        SelectSheetsForStreamingPoiTransformer transformer = new SelectSheetsForStreamingPoiTransformer(workbook);
+        transformer.setOutputStream(outputStream);
 
-                if (list != null) {
-                    columns = list.size();
-                }
+        if (columns > 0 && !list.isEmpty()) {
+            final String lastColumn = CellReference.convertNumToColString(columns - 1);
+            // the template has a row of titles and a row for the data
+            XlsArea area = new XlsArea(sheetName + "!A1:" + lastColumn + "2", transformer);
+            XlsArea dataArea = new XlsArea(sheetName + "!A2:" + lastColumn + "2", transformer);
+            area.addCommand("A2:" + lastColumn + "2", new EachCommand("context", "list", dataArea));
 
-                SelectSheetsForStreamingPoiTransformer transformer = new SelectSheetsForStreamingPoiTransformer(workbook);
-                transformer.setOutputStream(outputStream);
-
-                XlsArea headerArea = new XlsArea(sheetName + "!A1:" + column + columns + 1, transformer);
-                XlsArea dataArea = new XlsArea(sheetName + "!A2:" + column + "2", transformer);
-
-                EachCommand employeeEachCommand = new EachCommand("context", "list", dataArea);
-                headerArea.addCommand("A2:" + column +"2", employeeEachCommand);
-
-                Collection<Map<String, Object>> transformedPayloadList = transformPayloadList(new AsmUtils(asmModel.getResourceSet()), list, targetTypes, zoneId);
-                if (transformedPayloadList != null && transformedPayloadList.size() != 0) {
-                    Context context = new ContextImpl();
-                    context.putVar("list", transformedPayloadList);
-                    // To debug use: headerArea.applyAt(new CellRef(RESULT_SHEET_NAME + "!A1"), context)
-                    headerArea.applyAt(new CellRef(sheetName + "!A1"), context);
-                }
-
-                transformer.write();
+            Context context = new ContextImpl();
+            context.putVar("list", transformPayloadList(new AsmUtils(asmModel.getResourceSet()), list, targetTypes, zoneId));
+            // To debug use: area.applyAt(new CellRef(RESULT_SHEET_NAME + "!A1"), context)
+            area.applyAt(new CellRef(sheetName + "!A1"), context);
         }
+
+        transformer.write();
     }
 
     /** Timestamps are written in the default zone of the JVM. */
@@ -163,48 +139,16 @@ public class JxlExportUtil {
     }
 
     public static InputStream createExcelExportToInputStream(AsmModel asmModel, String sheetName, OutputStream outputStream, List<Payload> list, Map<String, EClassifier> targetTypes, List<String> attributes, ZoneId zoneId) throws IOException {
-        Workbook workbook = new XSSFWorkbook();
-        createTemplateSheet(workbook, sheetName, targetTypes, attributes, list.size() == 0);
-
-        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-
-        if (targetTypes.size() > 0) {
-            char column = ((char) ((int) 'A' + targetTypes.size()));
-            int columns = 0;
-
-            if (list != null) {
-                columns = list.size();
-            }
-
-            SelectSheetsForStreamingPoiTransformer transformer = new SelectSheetsForStreamingPoiTransformer(workbook);
-            transformer.setOutputStream(byteArrayOutputStream);
-
-            XlsArea headerArea = new XlsArea(sheetName + "!A1:" + column + columns + 1, transformer);
-            XlsArea dataArea = new XlsArea(sheetName + "!A2:" + column + "2", transformer);
-
-            EachCommand employeeEachCommand = new EachCommand("context", "list", dataArea);
-            headerArea.addCommand("A2:" + column +"2", employeeEachCommand);
-
-            Collection<Map<String, Object>> transformedPayloadList = transformPayloadList(new AsmUtils(asmModel.getResourceSet()), list, targetTypes, zoneId);
-            if (transformedPayloadList != null && transformedPayloadList.size() != 0) {
-                Context context = new ContextImpl();
-                context.putVar("list", transformedPayloadList);
-                // To debug use: headerArea.applyAt(new CellRef(RESULT_SHEET_NAME + "!A1"), context)
-                headerArea.applyAt(new CellRef(sheetName + "!A1"), context);
-            }
-
-            transformer.write();
-        }
-
+        ByteArrayOutputStream content = new ByteArrayOutputStream();
+        createExcelExport(asmModel, sheetName, content, list, targetTypes, attributes, zoneId);
         if (outputStream != null) {
-            outputStream.write(byteArrayOutputStream.toByteArray());
+            content.writeTo(outputStream);
         }
-
-        return convertOutputStreamIntoInputStream(byteArrayOutputStream);
+        return new ByteArrayInputStream(content.toByteArray());
     }
 
-
-    private static void createTemplateSheet(Workbook workbook, String templateSheetName, Map<String, EClassifier> targetTypes, List<String> attributes, boolean isEmpty) {
+    /** @return number of columns */
+    private static int createTemplateSheet(Workbook workbook, String templateSheetName, Map<String, EClassifier> targetTypes, List<String> attributes, boolean isEmpty) {
         workbook.createSheet(templateSheetName);
         workbook.getSheet(templateSheetName).createRow(0);
         workbook.getSheet(templateSheetName).createRow(1);
@@ -255,5 +199,6 @@ public class JxlExportUtil {
                 column++;
             }
         }
+        return column;
     }
 }

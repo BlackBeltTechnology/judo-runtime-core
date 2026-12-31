@@ -10,3 +10,5 @@ Constructor registers every expression translator (`MeasuredDecimalConstantTrans
 `selectMetadata`: `__createdBy` reads `CREATE_USERNAME`, `__createdById` reads `CREATE_USER_ID`. See change: JNG-6482.
 
 Object selector (`any()`) result goes to its own owner if filter uses `self`, no fallback to all owners. IDs are parent IDs too when only filter uses container (`ContainerReferenceUtil`). See change: self-in-static-collection-filter
+
+Ordering uses container: subquery runs once per owner, shared records have different order. See change: JNG-6436
