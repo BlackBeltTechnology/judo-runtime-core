@@ -84,6 +84,14 @@ Runtime exceptions of an application SHALL be returned as a JUDO error response.
 - **WHEN** a REST operation throws a runtime exception
 - **THEN** the response SHALL have status 500 and code `INTERNAL_SERVER_ERROR`, without the exception message or stack trace
 
+### Requirement: Request Logging
+Request logging SHALL mask the values of headers with credentials. Request and response bodies are logged unmasked.
+
+#### Scenario: Headers with credentials are masked
+- **GIVEN** a `JudoCxfModule` with `cxfLoggingEnabled=true`
+- **WHEN** a request or response has the header `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` or `X-Token`, with any case of the name
+- **THEN** the log SHALL contain `***` instead of the value of the header
+
 ### Requirement: CXF Configuration Binding
 The module SHALL bind all CXF operational parameters via qualified annotations from `CxfConfigurations`.
 
