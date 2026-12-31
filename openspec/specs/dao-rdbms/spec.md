@@ -97,6 +97,11 @@ The DAO SHALL support retrieving entities by identifier, retrieving all instance
 - **WHEN** its records are counted, with or without a filter
 - **THEN** the system SHALL ignore the ordering and return the number of the listed records
 
+#### Scenario: Sort by an aggregation of the listed record
+- **GIVEN** a derived relation of all records or of the records of an owner, sorted by an aggregation of the listed record, i.e. `M::User!sort(u | u.favourites!count() DESC)`, or by a value calculated from aggregations
+- **WHEN** it is listed, paged or counted
+- **THEN** the records SHALL be ordered by the value of the listed record, and an aggregation of `self` in the sort key SHALL use the owner
+
 #### Scenario: Get all entities of a type
 - **GIVEN** a valid `EClass`
 - **WHEN** `AbstractRdbmsDAO.getAllOf(EClass)` is called

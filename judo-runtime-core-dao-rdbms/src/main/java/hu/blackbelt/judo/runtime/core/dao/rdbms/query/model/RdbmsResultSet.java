@@ -30,6 +30,7 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.query.model.join.*;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.processor.FilterJoinProcessorParameters;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.processor.JoinProcessParameters;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.ContainerReferenceUtil;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.OrderingUtil;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.RdbmsAliasUtil;
 import lombok.Builder;
 import lombok.Getter;
@@ -469,7 +470,8 @@ public class RdbmsResultSet extends RdbmsField {
                     .filter(n -> n instanceof Join).map(n -> (Join) n)
                     .filter(n -> !Objects.equals(n, query) &&
                             !Objects.equals(n, query.getSelect()) &&
-                            !query.getSelect().getAllJoins().contains(n))
+                            !query.getSelect().getAllJoins().contains(n) &&
+                            !OrderingUtil.isInNestedQuery(orderBy, n))
                     .collect(Collectors.toList());
 
             for (Join join : orderByJoins) {
@@ -481,6 +483,24 @@ public class RdbmsResultSet extends RdbmsField {
                                 .build()
                 ));
                 processedNodesForJoins.add(join);
+            }
+
+            for (SubSelect aggregation : OrderingUtil.getAggregations(orderBy)) {
+                if (joins.stream().noneMatch(j -> Objects.equals(aggregation.getAlias(), j.getAlias()))) {
+                    final boolean navigated = !aggregation.getNavigationJoins().isEmpty();
+                    joins.add(RdbmsQueryJoin.builder()
+                            .resultSet(RdbmsResultSet.builder()
+                                    .query(aggregation)
+                                    .builderContext(resultSetBuilderContext)
+                                    .withoutFeatures(withoutFeatures)
+                                    .build())
+                            .outer(true)
+                            .columnName(RdbmsAliasUtil.getOptionalParentIdColumnAlias(aggregation.getContainer()))
+                            .partnerTable(navigated ? ContainerReferenceUtil.getAggregationPartner(aggregation, owner) : null)
+                            .partnerColumnName(navigated ? StatementExecutor.ID_COLUMN_NAME : null)
+                            .alias(aggregation.getAlias())
+                            .build());
+                }
             }
 
             final List<RdbmsField> orderByFields = getOrderByFields(resultSetBuilderContext, orderBy);

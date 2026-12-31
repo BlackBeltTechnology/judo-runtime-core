@@ -9,3 +9,5 @@ Renders a navigation `SubSelect` as a `SELECT DISTINCT` derived table joined int
 Object selector uses container (`self`): container joined by `IN (:parentIds)`, parent ID comes from it, not from base. See change: self-in-static-collection-filter
 
 Navigation from all records: subselect filters apply to first record as `EXISTS`; `joinedOwner` gives parent ID, first record ID never does. Owner is first table in `FROM`: HSQLDB 2.7.3 evaluates outer join in `EXISTS` wrong if it refers to joined table. See change: JNG-6523
+
+Aggregations of sort key include calculated ones (`count() * -1`), see `OrderingUtil`. See change: JNG-6563
