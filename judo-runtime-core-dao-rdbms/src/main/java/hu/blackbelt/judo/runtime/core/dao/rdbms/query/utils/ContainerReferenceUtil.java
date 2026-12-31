@@ -108,10 +108,10 @@ public class ContainerReferenceUtil {
      */
     public static boolean usesContainer(final SubSelect query) {
         final Node container = query.getContainer();
-        return container != null &&
-                Stream.of(query.getFilters(), query.getOrderBys(), query.getJoins())
+        return container != null && (Stream.of(query.getFilters(), query.getOrderBys(), query.getJoins())
                         .flatMap(Collection::stream)
-                        .anyMatch(n -> !getReferencedNodes((EObject) n, Set.of(container)).isEmpty());
+                        .anyMatch(n -> !getReferencedNodes((EObject) n, Set.of(container)).isEmpty()) ||
+                usesContainerInOrdering(query));
     }
 
     /**

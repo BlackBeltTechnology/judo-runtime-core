@@ -245,7 +245,8 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
                 .collect(Collectors.toList()));
 
         // TODO - add subFilterFeatures
-        subFeatures.addAll(orderBys.stream().map(o -> o.getRdbmsField()).collect(Collectors.toList()));
+        // sort keys of former navigations are not used, they would repeat the records of a navigation from all records
+        subFeatures.addAll((fromAllRecords ? exposedOrderBys : orderBys).stream().map(o -> o.getRdbmsField()).collect(Collectors.toList()));
 
         if (query.getPartner() != null) {
             subFeatures.add(RdbmsColumn.builder()
