@@ -79,9 +79,26 @@ class KeycloakRealmTest {
         }
 
         @BeforeAll
-        void start() {
+        void start() throws InterruptedException {
             server.start();
             admin = KeycloakAdmin.builder().serverUrl(url()).username("admin").password("admin").build();
+            // Keycloak 23 answers before it has created the administrator
+            long end = System.nanoTime() + Duration.ofMinutes(1).toNanos();
+            while (!administratorExists() && System.nanoTime() < end) {
+                Thread.sleep(200);
+            }
+        }
+
+        private boolean administratorExists() {
+            try {
+                admin.list("realms");
+                return true;
+            } catch (KeycloakAdminException e) {
+                if (e.getStatus() == 401) {
+                    return false;
+                }
+                throw e;
+            }
         }
 
         @AfterAll
