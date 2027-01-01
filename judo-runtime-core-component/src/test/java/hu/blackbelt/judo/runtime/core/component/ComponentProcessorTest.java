@@ -59,6 +59,8 @@ public class ComponentProcessorTest {
     public static final List<String> EVENTS = new ArrayList<>();
     private static final String EVENTS_ADD = ComponentProcessorTest.class.getName() + ".EVENTS.add(\"%s\");";
 
+    public static Runnable registration;
+
     /** The generated components of the examples use and provide these. */
     public interface First extends Supplier<Object> {
     }
@@ -294,6 +296,46 @@ public class ComponentProcessorTest {
 
         final IllegalStateException e = assertThrows(IllegalStateException.class, () -> module.scan(loader, manifest -> true));
         assertTrue(e.getMessage().startsWith("Jars that are only built for Karaf, without Judo-Guice-Modules: 1\n"), e.getMessage());
+    }
+
+    /** As the activators of the messages: a service of the platform registers them, others use them. */
+    @Test
+    void componentRegistersADeclaredService() throws Exception {
+        source("A", "@Component", "implements Second", "@Reference First first;" + event("A") + "public Object get() { return first.get() + \" \" + first.equals(first) + first.hashCode() % 1 + first; }");
+        source("B", capability("@org.osgi.annotation.bundle.Capabilities(@org.osgi.annotation.bundle.Capability(%s))") + "@Component", "",
+                event("B").replace("begin() {", "begin() { " + ComponentProcessorTest.class.getName() + ".registration.run();"));
+        assertEquals(List.of(), compile());
+        registration = () -> application.register(First.class, () -> "message");
+        final Injector injector = Guice.createInjector(application);
+        assertEquals(First.class.getName() + " is used before shop.B registers it", assertThrows(IllegalStateException.class, () -> injector.getInstance(First.class).get()).getMessage());
+        application.start(injector);
+        assertEquals("message true0" + First.class.getName() + " of shop.B", injector.getInstance(Second.class).get());
+        assertEquals(List.of("start B", "start A"), EVENTS);
+        application.stop();
+        assertEquals(List.of("start B", "start A", "stop A", "stop B"), EVENTS);
+    }
+
+    @Test
+    void declaredServiceThatIsNotRegistered() throws Exception {
+        source("A", "@Component", "", "@Reference First first;");
+        source("B", capability("@org.osgi.annotation.bundle.Capability(%s)") + "@Component", "", "");
+        final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
+        assertEquals("Component shop.B did not register " + First.class.getName() + ", which it declares with @Capability", e.getMessage());
+    }
+
+    /** Nobody uses the first one, a component provides the second one, the third name does not exist. */
+    @Test
+    void declaredServiceWithoutInfluence() throws Exception {
+        source("A", capability("@org.osgi.annotation.bundle.Capability(%s)") + "@Component", "", "");
+        source("B", capability("@org.osgi.annotation.bundle.Capability(%s)").replace("First", "Second") + "@Component", "implements Second", "public Object get() { return 1; }");
+        source("C", "@Component", "", "@Reference Second second;");
+        source("D", "@org.osgi.annotation.bundle.Capability(namespace = \"osgi.service\", attribute = \"objectClass=shop.Unknown\") @Component", "", "");
+        assertEquals(1, start().getInstance(Second.class).get());
+        application.register(First.class, () -> null);
+    }
+
+    private static String capability(final String annotation) {
+        return annotation.formatted("namespace = \"osgi.service\", attribute = {\"objectClass:List<String>='" + First.class.getCanonicalName() + "'\"}, effective = \"active\"").replace("'", "\\\"") + " ";
     }
 
     private static String event(final String name) {

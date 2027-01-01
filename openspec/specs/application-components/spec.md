@@ -32,6 +32,18 @@ All components SHALL be created before the injector exists, then connected, then
 - **WHEN** a component fails to activate
 - **THEN** the components that are active SHALL be deactivated in reverse order
 
+### Requirement: Services registered by a component
+A component MAY register a service when it is activated, if it declares the interface with `@Capability`. The components that use the interface SHALL be activated after it.
+
+#### Scenario: Messages of the application
+- **GIVEN** a component that declares `ShopMessages` and registers it with `I18nService` in `@Activate`
+- **WHEN** another component has a reference to `ShopMessages`
+- **THEN** the application starts and the reference gives the registered messages
+
+#### Scenario: Declared, but not registered
+- **WHEN** the component does not register the interface and another one uses it
+- **THEN** the start SHALL fail and name the component and the interface
+
 ### Requirement: Configuration
 A component SHALL get the configuration with its pid. One that requires a configuration and has none SHALL NOT start.
 
