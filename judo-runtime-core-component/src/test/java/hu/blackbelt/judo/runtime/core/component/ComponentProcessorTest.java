@@ -20,7 +20,6 @@ package hu.blackbelt.judo.runtime.core.component;
  * #L%
  */
 
-import com.google.inject.CreationException;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
@@ -352,9 +351,7 @@ public class ComponentProcessorTest {
         source("A", "@Component", "", "@Reference First first;");
         source("B", capability("@org.osgi.annotation.bundle.Capability(%s)") + "@Component", "", "");
         source("C", capability("@org.osgi.annotation.bundle.Capability(%s)") + "@Component", "", "");
-        assertEquals(List.of(), compile());
-        final String message = assertThrows(CreationException.class, () -> Guice.createInjector(application)).getMessage();
-        assertTrue(message.contains("Services that several components register: 1\n  " + First.class.getName() + ": [shop.B, shop.C]"), message);
+        assertEquals("Services that several components register: 1\n  " + First.class.getName() + ": [shop.B, shop.C]", assertThrows(IllegalStateException.class, this::start).getMessage());
     }
 
     /** Nobody uses the first one, a component provides the second one, the third name does not exist. */

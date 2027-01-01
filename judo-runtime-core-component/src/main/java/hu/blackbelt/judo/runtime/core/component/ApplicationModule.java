@@ -224,8 +224,6 @@ public final class ApplicationModule extends AbstractModule {
         modules.forEach(this::install);
         standIns.keySet().removeIf(type -> providers.containsKey(type)
                 || components.stream().flatMap(component -> component.getUses().stream()).noneMatch(use -> use.type() == type));
-        fail("Services that several components register", standIns.keySet().stream().map(type -> type.getName() + ": "
-                + components.stream().filter(component -> component.getRegistered().contains(type)).map(ApplicationComponent::getName).toList()).filter(names -> names.contains(", ")).toList());
         standIns.values().forEach(this::bind);
         providers.forEach((type, all) -> {
             if (all.size() == 1) {
@@ -275,6 +273,8 @@ public final class ApplicationModule extends AbstractModule {
     public void start(final Injector injector) {
         configurations.keySet().stream().filter(pid -> !usedConfigurations.contains(pid)).sorted()
                 .forEach(pid -> log.warn("No component uses the configuration {}", pid));
+        fail("Services that several components register", standIns.keySet().stream().filter(type -> registrars(type).size() > 1)
+                .map(type -> type.getName() + ": " + names(registrars(type))).toList());
         final Map<Key<?>, Binding<?>> bindings = injector.getBindings();
         fail("Components with missing services", components.stream().flatMap(component -> component.getUses().stream()
                 .filter(use -> selectsComponent(use.filter()) ? selected(use.type(), use.filter()).size() != 1 : !bindings.containsKey(Key.get(use.type())))
@@ -319,6 +319,10 @@ public final class ApplicationModule extends AbstractModule {
         return selectsComponent(use.filter()) ? " with " + use.filter() + ", selected of " + names(all) + ": " + names(selected(type, use.filter()))
                 : all.size() > 1 ? ", but there are several: " + names(all)
                 : withoutConfiguration.containsKey(type) ? " (" + withoutConfiguration.get(type) + ")" : "";
+    }
+
+    private List<ApplicationComponent<?>> registrars(final Class<?> type) {
+        return components.stream().filter(component -> component.getRegistered().contains(type)).toList();
     }
 
     private static List<String> names(final List<ApplicationComponent<?>> components) {
