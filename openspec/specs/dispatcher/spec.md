@@ -148,6 +148,11 @@ A public member is any structural feature of the type (including inherited ones)
 - **WHEN** it converts several payloads in succession
 - **THEN** every conversion keeps and removes exactly the same keys as a conversion run in isolation
 
+#### Scenario: Text value with a backslash or a quotation mark
+- **GIVEN** a text value of a filter, of the principal lookup or of the uniqueness check
+- **WHEN** the value has a backslash or a quotation mark
+- **THEN** it SHALL be compared as it is, and it SHALL NOT change the filter expression
+
 ### Requirement: Actor Authentication and Resolution
 `DefaultActorResolver` SHALL authenticate actors by resolving the principal's client type, querying the DAO for matching records, and throwing `AccessDeniedException` when no actor is found.
 

@@ -27,6 +27,7 @@ import hu.blackbelt.judo.dao.api.Payload;
 import hu.blackbelt.judo.dao.api.ValidationResult;
 import hu.blackbelt.judo.meta.asm.runtime.AsmUtils;
 import hu.blackbelt.judo.runtime.core.exception.ValidationException;
+import hu.blackbelt.judo.runtime.core.validator.JqlText;
 import hu.blackbelt.judo.runtime.core.dispatcher.querymask.QueryMaskStringParser;
 import hu.blackbelt.mapper.api.Coercer;
 import lombok.NonNull;
@@ -171,14 +172,14 @@ public class QueryCustomizerParameterProcessor {
                 return THIS_NAME + "." + attribute.getName() + IS_DEFINED;
             }
             checkArgument(value instanceof String, "Value must be a string");
-            final String escaped = ((String) value).replace("\"", "\\\"");
+            final String literal = JqlText.literal((String) value);
             switch (jqlOperator) {
                 case MATCHES:
-                    return THIS_NAME + "." + attribute.getName() + "!matches(\"" + escaped + "\")";
+                    return THIS_NAME + "." + attribute.getName() + "!matches(" + literal + ")";
                 case LIKE:
-                    return THIS_NAME + "." + attribute.getName() + "!" + (caseInsensitiveLike ? "ilike" : LIKE) + "(\"" + escaped + "\")";
+                    return THIS_NAME + "." + attribute.getName() + "!" + (caseInsensitiveLike ? "ilike" : LIKE) + "(" + literal + ")";
                 default:
-                    return THIS_NAME + "." + attribute.getName() + jqlOperator + "\"" + escaped + "\"";
+                    return THIS_NAME + "." + attribute.getName() + jqlOperator + literal;
             }
         } else if (AsmUtils.isDate(attribute.getEAttributeType())) {
             final String jqlOperator = JQL_NUMERIC_OPERATORS.get(operator);
