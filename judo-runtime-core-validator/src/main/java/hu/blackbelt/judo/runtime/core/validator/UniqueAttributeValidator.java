@@ -160,8 +160,7 @@ public class UniqueAttributeValidator implements Validator {
             return (Boolean.TRUE.equals(value) ? "" : "not ") + THIS_NAME + "." + attribute.getName();
         } else if (AsmUtils.isString(attribute.getEAttributeType())) {
             checkArgument(value instanceof String, "Value must be a string");
-            final String escaped = ((String) value).replace("\"", "\\\"");
-            return THIS_NAME + "." + attribute.getName() + "==" + "\"" + escaped + "\"";
+            return THIS_NAME + "." + attribute.getName() + "==" + JqlText.literal((String) value);
         } else if (AsmUtils.isDate(attribute.getEAttributeType())) {
             checkArgument(value instanceof LocalDate, "Value must be a date");
             final String formattedDate = ((LocalDate) value).format(DateTimeFormatter.ISO_DATE);

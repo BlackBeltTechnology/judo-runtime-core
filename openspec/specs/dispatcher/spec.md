@@ -88,6 +88,11 @@ The dispatcher SHALL execute read operations in a transaction that always rolls 
 - **WHEN** `RequestConverter.convert` processes a string value with leading/trailing whitespace
 - **THEN** the value is trimmed before storage
 
+#### Scenario: Text value with a backslash or a quotation mark
+- **GIVEN** a text value of a filter, of the principal lookup or of the uniqueness check
+- **WHEN** the value has a backslash or a quotation mark
+- **THEN** it SHALL be compared as it is, and it SHALL NOT change the filter expression
+
 #### Scenario: Validation exception on invalid payload
 - **GIVEN** `throwValidationException` is true and validation produces errors
 - **WHEN** `RequestConverter.convert` processes the payload
