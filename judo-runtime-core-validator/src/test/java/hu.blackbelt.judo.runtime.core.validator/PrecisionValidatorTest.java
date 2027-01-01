@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import static hu.blackbelt.judo.runtime.core.validator.Validator.*;
@@ -221,6 +222,28 @@ public class PrecisionValidatorTest {
         assertEquals(0, results.size());
     }
 
+
+    /** Fails with a NumberFormatException if the number goes through the decimal comma of the default locale. */
+    @Test
+    void testValidateFloatWithDecimalCommaLocale() {
+        final Locale defaultLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(new Locale("hu", "HU"));
+
+            assertEquals(0, validateFloat(1234.56f).size());
+
+            Collection<ValidationResult> results = validateFloat(1234.567f);
+            assertEquals(2, results.size());
+            assertEquals(new BigDecimal("1234.567"), results.iterator().next().getDetails().get(VALUE_KEY));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
+
+    private Collection<ValidationResult> validateFloat(Float value) {
+        Map<String, Object> raw = new HashMap<>(Map.of(FLOAT_ATTRIBUTE, value));
+        return validator.validateValue(Payload.asPayload(raw), eClass.getEStructuralFeature(FLOAT_ATTRIBUTE), value, raw);
+    }
 
     @Test
     void testValidateFloatWithPrecisionOverflow() {

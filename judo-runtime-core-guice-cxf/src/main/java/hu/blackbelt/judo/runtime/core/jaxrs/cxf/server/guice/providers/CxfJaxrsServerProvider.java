@@ -16,12 +16,12 @@ import org.apache.cxf.jaxrs.JAXRSServerFactoryBean;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.metrics.MetricsFeature;
 import org.apache.cxf.transport.servlet.CXFServlet;
-import org.eclipse.jetty.servlet.ServletContextHandler;
-import org.eclipse.jetty.servlet.ServletHolder;
+import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee10.servlet.ServletHolder;
 
 import javax.annotation.Nullable;
-import javax.ws.rs.core.Application;
-import javax.ws.rs.ext.RuntimeDelegate;
+import jakarta.ws.rs.core.Application;
+import jakarta.ws.rs.ext.RuntimeDelegate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -165,7 +165,7 @@ public class CxfJaxrsServerProvider implements Provider<CxfJaxrsServerProvider.S
             jaxrsServerFactoryBean.getFeatures().removeIf(f -> f instanceof MetricsFeature);
         }
         if (loggingEnabled) {
-            jaxrsServerFactoryBean.getFeatures().add(new LoggingFeature());
+            jaxrsServerFactoryBean.getFeatures().add(HeaderMaskingEventSender.loggingFeature());
         } else {
             jaxrsServerFactoryBean.getFeatures().removeIf(f -> f instanceof LoggingFeature);
         }

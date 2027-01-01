@@ -37,7 +37,7 @@ The security module defines the core security abstractions for JUDO Runtime Core
 - **THEN** the user is removed from the external identity store
 
 ### Requirement: Realm Extraction from HTTP Requests
-`RealmExtractor` SHALL extract the actor type from the HTTP request to determine the security realm for authentication.
+`RealmExtractor` SHALL extract the actor type from the `jakarta.servlet.http.HttpServletRequest` to determine the security realm for authentication.
 
 #### Scenario: Path-based realm extraction
 - **GIVEN** a `PathInfoRealmExtractor` initialized with an ASM model containing actor types

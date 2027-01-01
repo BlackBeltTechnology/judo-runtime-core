@@ -92,6 +92,31 @@ The DAO SHALL support retrieving entities by identifier, retrieving all instance
 - **WHEN** `AbstractRdbmsDAO.count(EClass, QueryCustomizer)` is called
 - **THEN** the system SHALL return the total count of matching entities
 
+#### Scenario: Count a sorted relation
+- **GIVEN** a derived relation whose getter expression is sorted
+- **WHEN** its records are counted, with or without a filter
+- **THEN** the system SHALL ignore the ordering and return the number of the listed records
+
+#### Scenario: Sort by an aggregation of the listed record
+- **GIVEN** a derived relation of all records or of the records of an owner, sorted by an aggregation of the listed record, i.e. `M::User!sort(u | u.favourites!count() DESC)`, or by a value calculated from aggregations
+- **WHEN** it is listed, paged or counted
+- **THEN** the records SHALL be ordered by the value of the listed record, and an aggregation of `self` in the sort key SHALL use the owner
+
+#### Scenario: Sort by exists or forAll
+- **GIVEN** a relation sorted by a nested query of the listed record, i.e. `M::User!sort(u | u.favourites!exists(b | b.color == 'R') DESC)`
+- **WHEN** it is listed
+- **THEN** the sort key SHALL be evaluated for each listed record
+
+#### Scenario: Filter all records by a nested query
+- **GIVEN** all records of a type filtered by `exists`, `forAll` or `contains`
+- **WHEN** they are paged or counted
+- **THEN** each record SHALL be returned and counted once
+
+#### Scenario: Owner in the filter of an aggregation inside a lambda
+- **GIVEN** an aggregation of the listed record with a filter that uses the owner, i.e. `M::User!filter(u | u.favourites!filter(b | b.color == self.color)!count() > 0)`
+- **WHEN** the relation is read for one or for several owners
+- **THEN** the aggregation SHALL be calculated for each listed record with the attributes of its owner
+
 #### Scenario: Get all entities of a type
 - **GIVEN** a valid `EClass`
 - **WHEN** `AbstractRdbmsDAO.getAllOf(EClass)` is called
@@ -137,6 +162,17 @@ The DAO SHALL support navigating from a source entity to its referenced instance
 - **GIVEN** a source entity identifier, an `EReference`, and a target `Payload`
 - **WHEN** `AbstractRdbmsDAO.updateNavigationInstanceAt()` or `deleteNavigationInstanceAt()` is called
 - **THEN** the system SHALL verify the target payload exists in the navigation results before performing the operation, throwing `IllegalArgumentException` otherwise
+
+#### Scenario: Navigation from all records of a type
+- **GIVEN** a derived member that navigates from all records of a type, i.e. `M::Box!filter(x | x.color == 'RED').balls`
+- **WHEN** it is read for several owners, listed, paged, counted or used in an aggregation
+- **THEN** the filter SHALL be applied to the first record of the navigation, and the result SHALL be the same for every owner unless the expression uses `self`
+- **AND** a record SHALL be listed once, even if several first records lead to it
+
+#### Scenario: Navigation from all records without an owner
+- **GIVEN** a derived relation that navigates from all records and does not use `self`
+- **WHEN** it is queried without an owner identifier
+- **THEN** the system SHALL return the result of the expression
 
 ### Requirement: Static Feature Enrichment
 The DAO SHALL enrich query results with static features from unmapped transfer object supertypes.

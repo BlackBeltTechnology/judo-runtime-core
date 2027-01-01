@@ -43,7 +43,7 @@ The module SHALL use Guice `Multibinder` to allow extensible registration of JAX
 #### Scenario: Providers are registered via Multibinder
 - **GIVEN** a `JudoCxfModule` with default configuration
 - **WHEN** `configure()` completes
-- **THEN** the `@CxfQualifiers.Providers` set SHALL contain bindings for `ClientExceptionMapper`, `RuntimeExceptionMapper`, `PayloadMessageBodyWriter`, `CrossOriginResourceSharingFilter`, `SetDefaultContentTypePreMatchContainerRequestFilter`, `JacksonJaxbJsonProvider`, and `ISO8601DateParamHandler`
+- **THEN** the `@CxfQualifiers.Providers` set SHALL contain bindings for `ClientExceptionMapper`, `RuntimeExceptionMapper`, `PayloadMessageBodyWriter`, `CrossOriginResourceSharingFilter`, `SetDefaultContentTypePreMatchContainerRequestFilter`, `JacksonXmlBindJsonProvider`, and `ISO8601DateParamHandler`
 
 #### Scenario: Interceptors are registered via Multibinder
 - **GIVEN** a `JudoCxfModule` with default configuration
@@ -84,6 +84,14 @@ Runtime exceptions of an application SHALL be returned as a JUDO error response.
 - **WHEN** a REST operation throws a runtime exception
 - **THEN** the response SHALL have status 500 and code `INTERNAL_SERVER_ERROR`, without the exception message or stack trace
 
+### Requirement: Request Logging
+Request logging SHALL mask the values of headers with credentials. Request and response bodies are logged unmasked.
+
+#### Scenario: Headers with credentials are masked
+- **GIVEN** a `JudoCxfModule` with `cxfLoggingEnabled=true`
+- **WHEN** a request or response has the header `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` or `X-Token`, with any case of the name
+- **THEN** the log SHALL contain `***` instead of the value of the header
+
 ### Requirement: CXF Configuration Binding
 The module SHALL bind all CXF operational parameters via qualified annotations from `CxfConfigurations`.
 
@@ -104,3 +112,11 @@ The module SHALL register Jackson JSON serialization support for JAX-RS via `Jac
 - **GIVEN** a `JudoCxfModule` with default configuration
 - **WHEN** a REST operation returns an object
 - **THEN** null values SHALL be left out, and dates SHALL be written by the JUDO serializers
+
+### Requirement: Jakarta REST applications
+The module SHALL run on CXF 4 and publish applications that use the `jakarta.ws.rs` API. Applications that use `javax.ws.rs` are not supported.
+
+#### Scenario: Jakarta application is published
+- **GIVEN** a `jakarta.ws.rs.core.Application` bound with a `Multibinder`
+- **WHEN** the injector is created and the web server is started
+- **THEN** the resources of the application SHALL answer below `/<cxfJaxRsServerPath>/<ApplicationPath>`

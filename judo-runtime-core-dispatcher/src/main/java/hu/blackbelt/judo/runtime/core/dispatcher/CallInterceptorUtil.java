@@ -1,11 +1,15 @@
 package hu.blackbelt.judo.runtime.core.dispatcher;
 
 import hu.blackbelt.judo.meta.asm.runtime.AsmModel;
+import hu.blackbelt.judo.meta.asm.runtime.AsmUtils;
 import hu.blackbelt.judo.runtime.core.dispatcher.behaviours.InterceptorCallBusinessException;
+import lombok.extern.slf4j.Slf4j;
 import org.eclipse.emf.ecore.EOperation;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
+@Slf4j
 public class CallInterceptorUtil<P, R> {
 
     private final Class<P> parameterType;
@@ -44,7 +48,7 @@ public class CallInterceptorUtil<P, R> {
         for (OperationCallInterceptor interceptor : interceptorProvider.getInterceptorsForOperation(asmModel, operation)) {
             final P current = ret;
             if (interceptor.async()) {
-                CompletableFuture.runAsync(() -> interceptor.preCall(operation, current));
+                runAsync(interceptor, "preCall", () -> interceptor.preCall(operation, current));
             } else {
                 ret = checkType(parameterType, interceptor.preCall(operation, current));
             }
@@ -60,12 +64,31 @@ public class CallInterceptorUtil<P, R> {
         for (OperationCallInterceptor interceptor : interceptorProvider.getInterceptorsForOperation(asmModel, operation)) {
             final R current = ret;
             if (interceptor.async()) {
-                CompletableFuture.runAsync(() -> interceptor.postCall(operation, inputParameter, current));
+                runAsync(interceptor, "postCall", () -> interceptor.postCall(operation, inputParameter, current));
             } else {
                 ret = checkType(returnType, interceptor.postCall(operation, inputParameter, current));
             }
         }
         return ret;
+    }
+
+    /** Nobody waits for the result, so an exception would be lost without this log entry. */
+    private void runAsync(OperationCallInterceptor interceptor, String phase, Runnable call) {
+        CompletableFuture.runAsync(call).whenComplete((result, exception) -> {
+            if (exception != null) {
+                log.error("Async interceptor '{}' failed in {} of {}", interceptor.getName(), phase,
+                        operationName(),
+                        exception instanceof CompletionException && exception.getCause() != null ? exception.getCause() : exception);
+            }
+        });
+    }
+
+    /** Must not fail: it is used where nobody would see the exception. */
+    private String operationName() {
+        if (operation == null || operation.getEContainingClass() == null || operation.getEContainingClass().getEPackage() == null) {
+            return operation == null ? null : operation.getName();
+        }
+        return AsmUtils.getOperationFQName(operation);
     }
 
     private static <T> T checkType(Class<T> type, Object value) {

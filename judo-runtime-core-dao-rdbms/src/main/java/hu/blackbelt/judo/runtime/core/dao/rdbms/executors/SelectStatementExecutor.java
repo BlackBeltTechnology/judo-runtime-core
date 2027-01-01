@@ -128,6 +128,7 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.query.translators.TimestampCompa
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.translators.TimestampConstantTranslator;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.translators.Translator;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.translators.UndefinedComparisonTranslator;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.ContainerReferenceUtil;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.RdbmsAliasUtil;
 import hu.blackbelt.judo.tatami.asm2query.Context;
 import hu.blackbelt.judo.runtime.core.query.QueryFactory;
@@ -492,11 +493,12 @@ public class SelectStatementExecutor extends StatementExecutor {
 
             Collection<Serializable> instanceIds;
             final Collection<Serializable> parentIds;
-            final boolean useIdsAsParents = !(query.getNavigationJoins().isEmpty() && !queryFactory.isStaticReference(reference));
+            final boolean useIdsAsParents = !(query.getNavigationJoins().isEmpty() && !queryFactory.isStaticReference(reference)) ||
+                    ContainerReferenceUtil.usesContainerWithoutNavigation(query);
 
             if (useIdsAsParents) {
                 instanceIds = null;
-                parentIds = ids;
+                parentIds = isOwnerRequired(query, ids) ? ids : null;
             } else {
                 instanceIds = ids;
                 parentIds = Collections.emptySet();
@@ -603,10 +605,11 @@ public class SelectStatementExecutor extends StatementExecutor {
 
             Collection<Serializable> instanceIds;
             final Collection<Serializable> parentIds;
-            final boolean useIdsAsParents = !(query.getNavigationJoins().isEmpty() && !queryFactory.isStaticReference(reference));
+            final boolean useIdsAsParents = !(query.getNavigationJoins().isEmpty() && !queryFactory.isStaticReference(reference)) ||
+                    ContainerReferenceUtil.usesContainerWithoutNavigation(query);
             if (useIdsAsParents) {
                 instanceIds = null;
-                parentIds = ids;
+                parentIds = isOwnerRequired(query, ids) ? ids : null;
             } else {
                 instanceIds = ids;
                 parentIds = Collections.emptySet();
@@ -623,6 +626,15 @@ public class SelectStatementExecutor extends StatementExecutor {
             return countQuery(jdbcTemplate, query, instanceIds, parentIds,
                     queryCustomizer != null ? queryCustomizer.getParameters() : null);
         }
+    }
+
+    /**
+     * A reference can be queried without an owner. If it navigates from all records and does not use its owner (self) then the
+     * result is the same for every owner.
+     */
+    private static boolean isOwnerRequired(final SubSelect query, final Collection<Serializable> ids) {
+        final boolean ownerKnown = ids != null && ids.stream().anyMatch(Objects::nonNull);
+        return ownerKnown || !ContainerReferenceUtil.navigatesFromAllRecords(query) || ContainerReferenceUtil.usesContainer(query);
     }
 
     private void applyQueryCustomizer(final SubSelect query,
@@ -714,6 +726,7 @@ public class SelectStatementExecutor extends StatementExecutor {
         }
 
         final Feature filter = queryFactory.dataExpressionToFeature(translatedFilterExpression, Context.builder()
+                .createdQueryObjects(new ArrayList<>())
                 .node(node)
                 .sourceCounter(queryFactory.getNextSourceIndex())
                 .targetCounter(queryFactory.getNextTargetIndex())
@@ -1231,7 +1244,8 @@ public class SelectStatementExecutor extends StatementExecutor {
                 if (ids.size() == 1 ||
                         (Objects.equals(subSelect.getBase(), query.getSelect()) ||
                                 query.getSelect().getAllJoins().contains(subSelect.getBase())) &&
-                                subSelect.getLimit() == null) {
+                                subSelect.getLimit() == null &&
+                                !ContainerReferenceUtil.usesContainerInOrdering(subSelect)) {
                     executeSubQuery(jdbcTemplate, query, subSelect, newReferenceChain, results, ids, mask, queryParameters, subSelectStack);
                 } else {
                     for (Serializable id : ids) {
@@ -1271,6 +1285,9 @@ public class SelectStatementExecutor extends StatementExecutor {
 
         final Target subQueryTarget = subSelect.getSelect().getMainTarget();
         final String subParentKey = RdbmsAliasUtil.getParentIdColumnAlias(subSelect.getContainer());
+        // result of an object selector has no owner, unless its filter uses the owner (self)
+        final boolean ownerUnknown = subSelect.getPartner() instanceof SubSelectJoin &&
+                !ContainerReferenceUtil.usesContainerInObjectSelector(subSelect);
         if (log.isTraceEnabled()) {
             log.trace("  - subquery target: {}", subQueryTarget);
             log.trace("  - parent key: {}", subParentKey);
@@ -1300,7 +1317,7 @@ public class SelectStatementExecutor extends StatementExecutor {
                 if (targetResult.containsKey(id)) {
                     containers.add(targetResult.get(id));
                 } else {
-                    if (subSelect.getPartner() instanceof SubSelectJoin) {
+                    if (ownerUnknown) {
                         if (log.isDebugEnabled()) {
                             log.debug("No (parent) ID found in container but object selector used, adding all targets");
                         }
@@ -1329,7 +1346,7 @@ public class SelectStatementExecutor extends StatementExecutor {
                             payload.putIfAbsent(TRANSFEROBJECT_TYPE_KEY, classifierFQName);
                             containers.add(payload);
                         } else {
-                            if (subSelect.getPartner() instanceof SubSelectJoin) {
+                            if (ownerUnknown) {
                                 if (log.isDebugEnabled()) {
                                     log.debug("No parent ID found in container but object selector used, adding all targets");
                                 }

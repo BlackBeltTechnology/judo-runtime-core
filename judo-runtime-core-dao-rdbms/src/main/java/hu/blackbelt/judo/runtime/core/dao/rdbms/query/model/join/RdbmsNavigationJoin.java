@@ -26,6 +26,8 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilder;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.RdbmsBuilderContext;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.model.*;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.processor.JoinProcessParameters;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.ContainerReferenceUtil;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.OrderingUtil;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.RdbmsAliasUtil;
 import lombok.Builder;
 import lombok.Getter;
@@ -60,10 +62,17 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
 
     private final SubSelect query;
 
+    /** Navigation starts from all records of a type instead of an outer record. */
+    private final boolean fromAllRecords;
+
+    /** Outer record ({@code self}) that is needed by the query but is not on the navigation path. */
+    private final Node joinedOwner;
+
     @Builder
     private RdbmsNavigationJoin(@NonNull final SubSelect query,
                                 final RdbmsBuilderContext builderContext,
-                                final boolean withoutFeatures) {
+                                final boolean withoutFeatures,
+                                final boolean parentIdSelected) {
         super();
         final RdbmsBuilder rdbmsBuilder = builderContext.getRdbmsBuilder();
         final SubSelect parentIdFilterQuery = builderContext.getParentIdFilterQuery();
@@ -90,7 +99,38 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
         checkArgument(!navigationJoinList.isEmpty(), "Navigation JOINs must not be empty");
 
         final EClass baseType = query.getBase() != null ? query.getBase().getType() : navigationJoinList.get(0).getType();
-        subFrom = rdbmsBuilder.getTableName(baseType);
+
+        fromAllRecords = ContainerReferenceUtil.navigatesFromAllRecords(query);
+        final boolean ownersSelectedByParentIds = fromAllRecords && query.getContainer() != null && Objects.equals(parentIdFilterQuery, query);
+        joinedOwner = ownersSelectedByParentIds ? query.getContainer()
+                : fromAllRecords || ContainerReferenceUtil.usesOtherOuterRecordInNavigation(query)
+                        ? ContainerReferenceUtil.getReferencedOwner(query).orElse(null) : null;
+        if (joinedOwner != null) {
+            // the first record of the navigation is not the owner, both are needed; the owner has to be the first table because
+            // HSQLDB evaluates outer joins of an EXISTS condition incorrectly if they refer to a joined table
+            subFrom = rdbmsBuilder.getTableName(joinedOwner.getType());
+            subJoins.add(RdbmsTableJoin.builder()
+                    .tableName(rdbmsBuilder.getTableName(baseType))
+                    .columnName(StatementExecutor.ID_COLUMN_NAME)
+                    .alias(query.getBase().getAlias())
+                    .build());
+            if (ownersSelectedByParentIds) {
+                subConditions.add(RdbmsFunction.builder()
+                        .pattern("{0} IN (:" + RdbmsAliasUtil.getParentIdsKey(query.getSelect()) + ")")
+                        .parameter(RdbmsColumn.builder()
+                                .partnerTable(joinedOwner)
+                                .columnName(StatementExecutor.ID_COLUMN_NAME)
+                                .build())
+                        .build());
+            }
+            subFeatures.add(RdbmsColumn.builder()
+                    .partnerTable(joinedOwner)
+                    .columnName(StatementExecutor.ID_COLUMN_NAME)
+                    .alias(RdbmsAliasUtil.getParentIdColumnAlias(joinedOwner))
+                    .build());
+        } else {
+            subFrom = rdbmsBuilder.getTableName(baseType);
+        }
 
         Predicate<SubSelect> isStaticQueryWhichReturnsPrimitive = q -> q.getContainer() == null ||
                 (q.getNavigationJoins()
@@ -99,7 +139,10 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
                         navigatioJoin.getBase().getType().equals(q.getContainer().getType())) &&
                 q.getTransferRelation() == null);
 
-        if (query.getBase() != null &&
+        // ID of the first record would repeat the results, it is selected only if the enclosing query needs a parent ID
+        final boolean firstRecordOmitted = fromAllRecords &&
+                (!parentIdSelected || Objects.equals(joinedOwner, query.getContainer()));
+        if (query.getBase() != null && !firstRecordOmitted &&
                 !(query.getBase() instanceof Select && !(query.getContainer() instanceof SubSelectJoin) &&
                         query.getBase().getFeatures().isEmpty() && (query.getSelect().isAggregated() && !isStaticQueryWhichReturnsPrimitive.test(query)))) {
             subFeatures.add(RdbmsColumn.builder()
@@ -125,7 +168,7 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
         }
         subJoins.addAll(navigationJoins);
 
-        final Collection<SubSelect> aggregations = new ArrayList<>();
+        final Collection<SubSelect> aggregations = new LinkedHashSet<>();
 
         final Join lastJoin = getLastJoin();
 
@@ -159,12 +202,7 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
                     ));
                 }
 
-                if (orderBy.getFeature() instanceof SubSelectFeature) {
-                    final SubSelect subSelect = ((SubSelectFeature) orderBy.getFeature()).getSubSelect();
-                    checkArgument(subSelect.getSelect().isAggregated(),
-                            "SubSelect feature must be aggregated");
-                    aggregations.add(subSelect);
-                }
+                aggregations.addAll(OrderingUtil.getAggregations(orderBy));
 
                 final List<RdbmsOrderBy> newOrderBys = rdbmsBuilder
                         .mapFeatureToRdbms(orderBy.getFeature(), navigationBuilderContext)
@@ -204,7 +242,8 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
                 .collect(Collectors.toList()));
 
         // TODO - add subFilterFeatures
-        subFeatures.addAll(orderBys.stream().map(o -> o.getRdbmsField()).collect(Collectors.toList()));
+        // sort keys of former navigations are not used, they would repeat the records of a navigation from all records
+        subFeatures.addAll((fromAllRecords ? exposedOrderBys : orderBys).stream().map(o -> o.getRdbmsField()).collect(Collectors.toList()));
 
         if (query.getPartner() != null) {
             subFeatures.add(RdbmsColumn.builder()
@@ -231,6 +270,18 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
                                 .build())
                         .build()))
                 .collect(Collectors.toList()));
+
+        if (fromAllRecords) {
+            // filters of the subselect belong to the first record of the navigation
+            query.getFilters().forEach(f -> subConditions.add(RdbmsFunction.builder()
+                    .pattern("EXISTS ({0})")
+                    .parameter(RdbmsNavigationFilter.builder()
+                            .filter(f)
+                            .partner(query.getBase())
+                            .builderContext(navigationBuilderContext)
+                            .build())
+                    .build()));
+        }
 
         if (parentIdFilterQuery != null &&
                 Objects.equals(parentIdFilterQuery.getContainer(), query.getBase())) {
@@ -267,9 +318,7 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
                             .columnName(StatementExecutor.ID_COLUMN_NAME)
                             .build())
                     .parameter(RdbmsColumn.builder()
-                            .partnerTable(query.getBase().eContainer() instanceof SubSelect
-                                    ? ((SubSelect)query.getBase().eContainer()).getSelect()
-                                    : (Node) query.getBase().eContainer())
+                            .partnerTable(getFilteredNode((Filter) query.getBase()))
                             .columnName(StatementExecutor.ID_COLUMN_NAME)
                             .build())
                     .build());
@@ -292,6 +341,18 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
 
         }
         aggregatedNavigation = !aggregations.isEmpty();
+
+        if (joinedOwner != null) {
+            rdbmsBuilder.addAncestorJoins(subJoins, joinedOwner, navigationBuilderContext);
+        }
+    }
+
+    private static Node getFilteredNode(final Filter filter) {
+        if (filter.eContainer() instanceof SubSelect) {
+            final SubSelect subSelect = (SubSelect) filter.eContainer();
+            return ContainerReferenceUtil.navigatesFromAllRecords(subSelect) ? subSelect.getBase() : subSelect.getSelect();
+        }
+        return (Node) filter.eContainer();
     }
 
     public Join getLastJoin() {
@@ -312,9 +373,15 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
         if (query.getBase() != null) {
             newPrefixes.put(query.getBase(), subSelectJoinPrefix);
         }
+        if (joinedOwner != null) {
+            newPrefixes.put(joinedOwner, subSelectJoinPrefix);
+        }
         newPrefixes.putAll(query.getNavigationJoins().stream()
                 .collect(Collectors.toMap(join -> join, join -> subSelectJoinPrefix)));
 
+
+        // nested queries of sort keys refer to the record of the navigation
+        query.getNavigationJoins().forEach(join -> join.getOrderBys().forEach(o -> newPrefixes.put(o, subSelectJoinPrefix)));
 
         SqlConverterContext subSelectSqlConverterContext = converterContext.toBuilder()
                 .prefix(subSelectJoinPrefix)
@@ -333,7 +400,7 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
                                 .includeAlias(true)
                                 .build()
                 )).collect(Collectors.joining(", ")) +
-                "\n    FROM " + subFrom + (query.getBase() != null ? " AS " + subSelectJoinPrefix + query.getBase().getAlias() : "") +
+                "\n    FROM " + subFrom + " AS " + subSelectJoinPrefix + (joinedOwner != null ? joinedOwner : query.getBase()).getAlias() +
                 getJoin(subSelectSqlConverterContext) +
                 (!allConditions.isEmpty() ? "\n    WHERE " + String.join(" AND ", allConditions) : "") +
                 (aggregatedNavigation ? "\nGROUP BY " + subFeatures.stream()

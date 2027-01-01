@@ -48,7 +48,7 @@ Injector injector = Guice.createInjector(
 | `cxfSkipDefaultJsonProviderRegistration` | Boolean | `false` | Skip default JSON provider |
 | `cxfWadlServiceDescriptionAvailable` | Boolean | `true` | Enable WADL generation |
 | `cxfMetricsEnabled` | Boolean | `true` | Enable metrics collection |
-| `cxfLoggingEnabled` | Boolean | `true` | Enable request/response logging |
+| `cxfLoggingEnabled` | Boolean | `true` | Enable request/response logging. The values of the headers `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and `X-Token` are logged as `***`, bodies are logged unmasked |
 | `cxfLogException` | Boolean | `true` | Log exceptions |
 | `cxfReturnRuntimeExceptions` | Boolean | `true` | Return runtime exceptions to client |
 | `cxfIncludeBusinessCause` | Boolean | `true` | Include business exception causes |
@@ -77,7 +77,7 @@ The module configures these components via Guice multibinders:
 - `CrossOriginResourceSharingFilter` - CORS handling
 - `ClientExceptionMapper` - Client exception mapping
 - `PayloadMessageBodyWriter` - Payload serialization
-- `JacksonJaxbJsonProvider` - JSON serialization
+- `JacksonXmlBindJsonProvider` - JSON serialization
 - `ISO8601DateParamHandler` - Date parameter parsing
 - `SetDefaultContentTypePreMatchContainerRequestFilter` - Content-type defaults
 

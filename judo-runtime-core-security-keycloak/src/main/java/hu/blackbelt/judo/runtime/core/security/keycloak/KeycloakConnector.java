@@ -22,7 +22,7 @@ package hu.blackbelt.judo.runtime.core.security.keycloak;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.jaxrs.json.JacksonJaxbJsonProvider;
+import com.fasterxml.jackson.jakarta.rs.json.JacksonXmlBindJsonProvider;
 import hu.blackbelt.judo.meta.asm.runtime.AsmModel;
 import hu.blackbelt.judo.meta.asm.runtime.AsmUtils;
 import hu.blackbelt.judo.meta.keycloak.Client;
@@ -38,10 +38,10 @@ import org.eclipse.emf.common.util.ECollections;
 import org.eclipse.emf.common.util.EMap;
 import org.eclipse.emf.ecore.EClass;
 
-import javax.ws.rs.core.Form;
-import javax.ws.rs.core.HttpHeaders;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
+import jakarta.ws.rs.core.Form;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -97,7 +97,7 @@ public class KeycloakConnector implements OpenIdConfigurationProvider {
         objectMapper.setSerializationInclusion(JsonInclude.Include.NON_NULL);
         objectMapper.addMixIn(Client.class, KeycloakObjectMapper.ClientSkipAttributeBindingsMixIn.class);
 
-        providers.add(new JacksonJaxbJsonProvider(objectMapper, JacksonJaxbJsonProvider.DEFAULT_ANNOTATIONS));
+        providers.add(new JacksonXmlBindJsonProvider(objectMapper, JacksonXmlBindJsonProvider.DEFAULT_ANNOTATIONS));
 
         final AsmUtils asmUtils = new AsmUtils(asmModel.getResourceSet());
         asmUtils.getAllActorTypes().forEach(actorType -> AsmUtils.getExtensionAnnotationValue(actorType, "realm", false)

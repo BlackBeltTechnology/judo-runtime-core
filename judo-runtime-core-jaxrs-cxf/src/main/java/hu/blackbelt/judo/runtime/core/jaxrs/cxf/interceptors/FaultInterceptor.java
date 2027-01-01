@@ -30,8 +30,8 @@ import org.apache.cxf.phase.AbstractPhaseInterceptor;
 import org.apache.cxf.phase.Phase;
 import org.apache.cxf.transport.http.AbstractHTTPDestination;
 
-import javax.servlet.http.HttpServletResponse;
-import javax.ws.rs.InternalServerErrorException;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.ws.rs.InternalServerErrorException;
 
 @Slf4j
 public class FaultInterceptor extends AbstractPhaseInterceptor<Message> {

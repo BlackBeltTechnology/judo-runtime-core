@@ -29,8 +29,8 @@ import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.cxf.jaxrs.client.WebClient;
 
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,6 +57,11 @@ public class KeycloakAdminClient {
         return response;
     }
 
+    /**
+     * Finds the user with exactly this name, without regard to upper and lower case.
+     * Without <code>exact</code>, Keycloak also returns users whose name only contains the searched one. The result is
+     * checked here too, because the user found is changed or deleted by the caller.
+     */
     public Optional<Map<String, Object>> getUserOfRealm(final String realm, final String username) {
         checkArgument(username != null, "Username must not be null");
 
@@ -65,8 +70,11 @@ public class KeycloakAdminClient {
                 .type(MediaType.APPLICATION_FORM_URLENCODED_TYPE)
                 .path("/realms/{realm}/users", realm)
                 .query("username", username)
+                .query("exact", true)
                 .get(List.class);
-        return response.stream().findAny();
+        return response.stream()
+                .filter(user -> username.equalsIgnoreCase((String) user.get("username")))
+                .findFirst();
     }
 
     public List<Client> getClientsOfRealm(final String realm) {

@@ -7,7 +7,7 @@ The Dispatcher module is the central routing component in JUDO applications. It 
 ## Key Concepts
 
 - **Operations**: CRUD behaviors, scripts, SDK implementations
-- **Interceptors**: Pre/post hooks for any operation
+- **Interceptors**: Pre/post hooks for behaviour calls (not scripts and SDK methods)
 - **Variable Resolvers**: Provide context variables (user, timestamp, etc.)
 - **Behaviours**: Built-in CRUD operations (create, update, delete, list, etc.)
 
@@ -50,7 +50,7 @@ hu.blackbelt.judo.runtime.core.dispatcher/
 
 | Interface | Purpose |
 |-----------|---------|
-| `OperationCallInterceptor` | Hook into any operation pre/post execution |
+| `OperationCallInterceptor` | Hook into behaviour calls (not scripts and SDK methods) pre/post execution |
 | `OperationCallInterceptorProvider` | Provide multiple interceptors |
 | `ActorResolver` | Resolve current user/actor from context |
 | `VariableResolverManager` | Manage context variables for expressions |
