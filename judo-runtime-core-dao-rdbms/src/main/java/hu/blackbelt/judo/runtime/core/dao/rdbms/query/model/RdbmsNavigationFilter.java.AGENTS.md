@@ -6,7 +6,7 @@ table> … WHERE <partner>.ID = <filter>.ID AND …`.
 
 **Key exports**
 
-- `@Builder private RdbmsNavigationFilter(@NonNull Filter filter,
+- `@Builder private RdbmsNavigationFilter(@NonNull Filter filter, Node partner,
   @NonNull RdbmsBuilderContext builderContext)` — construction does all the work; the
   instance is immutable afterwards.
 - `toSql(SqlConverterContext)` (override of `RdbmsField`).
@@ -29,10 +29,10 @@ table> … WHERE <partner>.ID = <filter>.ID AND …`.
 
 Derives a nested prefix with `RdbmsAliasUtil.getFilterPrefix(prefix)` and registers it in
 a **copy** of `converterContext.getPrefixes()` keyed by the filter, so nested filters do
-not clobber the caller's prefix map. The correlation alias comes from `filter.eContainer()`:
-a `SubSelect` container with navigation joins uses `AGGREGATE_PREFIX + alias`, without
-navigation joins it uses the sub-select's `getSelect().getAlias()`, any other container
-uses its own alias. Joins are emitted in `RdbmsJoinComparator` order after each SQL string
+not clobber the caller's prefix map. The correlation alias comes from `partner.getAlias()` when
+a partner is given, otherwise from `filter.eContainer()`: a `SubSelect` container with
+navigation joins uses `AGGREGATE_PREFIX + alias`, without navigation joins it uses the
+sub-select's `getSelect().getAlias()`, any other container uses its own alias. Joins are emitted in `RdbmsJoinComparator` order after each SQL string
 is computed in map order.
 
 **Contracts a caller can violate**
