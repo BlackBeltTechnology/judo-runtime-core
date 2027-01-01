@@ -44,6 +44,7 @@ Key facts:
 - [judo-runtime-core-security/agent-docs/README.md](judo-runtime-core-security/agent-docs/README.md): Core security framework with authentication and authorization abstractions
 - [judo-runtime-core-security-keycloak/agent-docs/README.md](judo-runtime-core-security-keycloak/agent-docs/README.md): Keycloak OAuth2/OpenID Connect provider integration
 - [judo-runtime-core-security-keycloak-cxf/agent-docs/README.md](judo-runtime-core-security-keycloak-cxf/agent-docs/README.md): Keycloak integration with Apache CXF for JAX-RS security
+- [judo-runtime-core-keycloak-admin/agent-docs/README.md](judo-runtime-core-keycloak-admin/agent-docs/README.md): Client of the Keycloak Admin REST API for applications that manage Keycloak themselves
 - [judo-runtime-core-accessmanager-api/agent-docs/README.md](judo-runtime-core-accessmanager-api/agent-docs/README.md): Access control API defining permission and role abstractions
 - [judo-runtime-core-accessmanager/agent-docs/README.md](judo-runtime-core-accessmanager/agent-docs/README.md): Access control implementation with permission checking
 
