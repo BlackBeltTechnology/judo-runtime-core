@@ -102,6 +102,8 @@ public final class ApplicationModule extends AbstractModule {
                 throw new IllegalStateException(type.getName() + " is used before " + component.getName() + " registers it");
             }
             try {
+                // the interface can be private to its package
+                method.trySetAccessible();
                 return method.invoke(instance, arguments);
             } catch (InvocationTargetException e) {
                 throw e.getCause();
@@ -222,6 +224,8 @@ public final class ApplicationModule extends AbstractModule {
         modules.forEach(this::install);
         standIns.keySet().removeIf(type -> providers.containsKey(type)
                 || components.stream().flatMap(component -> component.getUses().stream()).noneMatch(use -> use.type() == type));
+        fail("Services that several components register", standIns.keySet().stream().map(type -> type.getName() + ": "
+                + components.stream().filter(component -> component.getRegistered().contains(type)).map(ApplicationComponent::getName).toList()).filter(names -> names.contains(", ")).toList());
         standIns.values().forEach(this::bind);
         providers.forEach((type, all) -> {
             if (all.size() == 1) {
@@ -249,7 +253,9 @@ public final class ApplicationModule extends AbstractModule {
      */
     public <T> void register(final Class<T> type, final T instance) {
         final StandIn standIn = standIns.get(type);
-        if (standIn != null) {
+        if (standIn == null) {
+            log.debug("No component needs {}, or none declares it with @Capability", type.getName());
+        } else {
             standIn.instance = instance;
         }
     }
