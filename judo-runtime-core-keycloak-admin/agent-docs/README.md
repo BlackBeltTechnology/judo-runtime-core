@@ -29,7 +29,8 @@ List<Map<String, Object>> steps = realm.list("authentication/flows/{alias}/execu
 - Put values in `{name}` places, never join them into the path. Only the places are encoded.
 - `findUserByName` and `findUsersByEmail` match the whole text. A general `users?username=..` call without `exact=true` also returns users whose name only contains the text (JNG-6561).
 - `users` returns at most 100 users without a `max` parameter.
-- Searching by attribute (`users?q=..`) has no method: Keycloak 23 and 26 read a backslash in it differently, and 23 does not find long values. Check the returned users if you use it.
+- Searching by attribute has no method: `realm.list("users?q={query}&max=-1", "name:value")`. Use it only for simple text, Keycloak 23 and 26 read special characters in it differently, and 23 does not find long values.
+- Since Keycloak 24, attributes of a user that the realm does not allow (`unmanagedAttributePolicy` of `users/profile`) are dropped without an error.
 - A call that Keycloak refuses or does not answer throws `KeycloakAdminException`. `getStatus()` is 0 if there was no answer, then a change may have happened. Wrong arguments throw `IllegalArgumentException`.
 - The `change` methods are not protected from a change by somebody else at the same time. Keycloak has no version check.
 

@@ -262,6 +262,32 @@ class KeycloakRealmTest {
         }
 
         @Test
+        void reviewerAccountsWithTheGeneralCalls() {
+            allowUnmanagedAttributes();
+            String id = realm.createUser(Map.of("username", "reviewer", "attributes", Map.of("app-reviewer", List.of("true"))));
+            realm.createUser(Map.of("username", "former", "attributes", Map.of("app-reviewer", List.of("false"))));
+
+            assertEquals(List.of(id), realm.list("users?q={query}&max=-1", "app-reviewer:true").stream()
+                    .map(u -> u.get("id")).toList());
+            realm.delete("attack-detection/brute-force/users/{id}", id);
+            assertEquals(List.of(), realm.list("users/{id}/consents", id));
+            assertEquals(404, assertThrows(KeycloakAdminException.class,
+                    () -> realm.delete("users/{id}/consents/{client}", id, "account")).getStatus());
+        }
+
+        // Since Keycloak 24 other attributes are dropped without an error
+        private void allowUnmanagedAttributes() {
+            Map<String, Object> profile = realm.get("users/profile");
+            profile.put("unmanagedAttributePolicy", "ENABLED");
+            try {
+                realm.put(profile, "users/profile");
+            } catch (KeycloakAdminException e) {
+                // Keycloak 23 does not know the setting and keeps every attribute
+                assertTrue(e.getMessage().contains("unmanagedAttributePolicy"), e::getMessage);
+            }
+        }
+
+        @Test
         void clients() {
             String id = realm.createClient(Map.of("clientId", "https://app.ceg.hu/a b", "redirectUris", List.of("*")));
             realm.changeClient(id, c -> c.put("redirectUris", List.of("https://app.ceg.hu/*")));
