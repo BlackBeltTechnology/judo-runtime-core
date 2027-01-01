@@ -128,7 +128,7 @@ public class FilterJoinProcessor {
                                                                                                     .build())
                                                                            .outer(true)
                                                                            .columnName(RdbmsAliasUtil.getOptionalParentIdColumnAlias(f.getSubSelect().getContainer()))
-                                                                           .partnerTable(f.getSubSelect().getNavigationJoins().isEmpty() ? null : ContainerReferenceUtil.getAggregationPartner(f.getSubSelect(), joinedOwner))
+                                                                           .partnerTable(f.getSubSelect().getNavigationJoins().isEmpty() ? null : ContainerReferenceUtil.getAggregationPartner(f.getSubSelect()))
                                                                            .partnerColumnName(f.getSubSelect().getNavigationJoins().isEmpty() ? null : StatementExecutor.ID_COLUMN_NAME)
                                                                            .alias(f.getSubSelect().getAlias())
                                                                            .build())

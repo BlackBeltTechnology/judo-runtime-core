@@ -80,6 +80,14 @@ public class RdbmsResultSet extends RdbmsField {
 
     private static final String OWNER_PREFIX = "self_";
 
+    private static final String OUTER_PREFIX = "outer_";
+
+    /**
+     * Records of the enclosing queries that are joined again by a correlated query, because outer joins start from them. HSQLDB
+     * evaluates outer joins of an EXISTS condition incorrectly if they refer to a joined table of the enclosing query.
+     */
+    private final Set<Node> outerRecords = new LinkedHashSet<>();
+
     /** Outer record ({@code self}) that is used by a filter but is not on the navigation path, null if there is none. */
     private final Node owner;
 
@@ -202,6 +210,42 @@ public class RdbmsResultSet extends RdbmsField {
             addOwnerAncestorJoins();
         }
         RdbmsBuilder.exposeOuterAncestors(ancestors, query, builderContext);
+        if (correlated) {
+            addOuterRecordJoins();
+        }
+    }
+
+    private void addOuterRecordJoins() {
+        final Set<Node> outerNodes = ContainerReferenceUtil.getOuterNodes(query);
+        joins.stream()
+                .filter(j -> j.isOuter() && !Objects.equals(owner, j.getPartnerTable()) && outerNodes.contains(j.getPartnerTable()))
+                .forEach(j -> outerRecords.add(j.getPartnerTable()));
+
+        final List<RdbmsJoin> outerRecordJoins = new ArrayList<>();
+        for (Node node : outerRecords) {
+            final String alias = getOuterPrefix() + node.getAlias();
+            outerRecordJoins.add(RdbmsTableJoin.builder()
+                    .tableName(rdbmsBuilder.getTableName(node.getType()))
+                    .columnName(StatementExecutor.ID_COLUMN_NAME)
+                    .alias(alias)
+                    .build());
+            for (EClass ancestor : ancestors.getOrDefault(node, Collections.emptyList())) {
+                outerRecordJoins.add(RdbmsTableJoin.builder()
+                        .tableName(rdbmsBuilder.getTableName(ancestor))
+                        .columnName(StatementExecutor.ID_COLUMN_NAME)
+                        .partnerTable(node)
+                        .partnerColumnName(StatementExecutor.ID_COLUMN_NAME)
+                        .alias(alias + rdbmsBuilder.getAncestorPostfix(ancestor))
+                        .outer(true)
+                        .build());
+            }
+        }
+        joins.addAll(0, outerRecordJoins);
+    }
+
+    private String getOuterPrefix() {
+        // nested queries can use the same record, each of them needs its own alias
+        return OUTER_PREFIX + query.getAlias() + "_";
     }
 
     /**
@@ -498,7 +542,7 @@ public class RdbmsResultSet extends RdbmsField {
                                     .build())
                             .outer(true)
                             .columnName(RdbmsAliasUtil.getOptionalParentIdColumnAlias(aggregation.getContainer()))
-                            .partnerTable(navigated ? ContainerReferenceUtil.getAggregationPartner(aggregation, owner) : null)
+                            .partnerTable(navigated ? ContainerReferenceUtil.getAggregationPartner(aggregation) : null)
                             .partnerColumnName(navigated ? StatementExecutor.ID_COLUMN_NAME : null)
                             .alias(aggregation.getAlias())
                             .build());
@@ -733,6 +777,8 @@ public class RdbmsResultSet extends RdbmsField {
             newPrefixes.put(owner, prefix + getOwnerPrefix());
         }
 
+        outerRecords.forEach(n -> newPrefixes.put(n, prefix + getOuterPrefix()));
+
         SqlConverterContext resultContext = converterContext.toBuilder()
                 .prefixes(newPrefixes)
                 .build();
@@ -745,6 +791,8 @@ public class RdbmsResultSet extends RdbmsField {
                                 .build()))
                 )
                 .collect(Collectors.toList());
+        outerRecords.forEach(n -> allConditions.add(prefix + getOuterPrefix() + n.getAlias() + "." + StatementExecutor.ID_COLUMN_NAME +
+                " = " + prefixes.getOrDefault(n, prefix) + n.getAlias() + "." + StatementExecutor.ID_COLUMN_NAME));
         if (isLateral()) {
             enclosingOwnerAlias = prefixes.getOrDefault(owner, prefix) + owner.getAlias();
             allConditions.add(prefix + getOwnerPrefix() + owner.getAlias() + "." + StatementExecutor.ID_COLUMN_NAME +
@@ -844,6 +892,7 @@ public class RdbmsResultSet extends RdbmsField {
                         .filter(j -> query.getSelect() != null && j.getPartnerTable() != null &&
                                 !Objects.equals(query.getSelect(), j.getPartnerTable()) &&
                                 !Objects.equals(owner, j.getPartnerTable()) &&
+                                !outerRecords.contains(j.getPartnerTable()) &&
                                 // current join is not a partner table to any other join in this scope
                                 joins.stream().noneMatch(jj -> j.getPartnerTable() != null &&
                                         jj.getAlias().equals(j.getPartnerTable().getAlias())))

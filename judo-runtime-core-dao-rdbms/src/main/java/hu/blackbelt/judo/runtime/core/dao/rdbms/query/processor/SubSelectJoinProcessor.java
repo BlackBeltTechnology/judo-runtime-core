@@ -20,6 +20,7 @@ package hu.blackbelt.judo.runtime.core.dao.rdbms.query.processor;
  * #L%
  */
 
+import org.eclipse.emf.common.util.UniqueEList;
 import hu.blackbelt.judo.meta.asm.runtime.AsmUtils;
 import hu.blackbelt.judo.meta.query.*;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.RdbmsResolver;
@@ -109,6 +110,10 @@ public class SubSelectJoinProcessor {
                 .outer(true)
                 .build());
 
+        if (!join.getType().getEAllSuperTypes().isEmpty()) {
+            // following joins can use inherited members of the selected record
+            builderContext.getAncestors().computeIfAbsent(join, k -> new UniqueEList<>()).addAll(join.getType().getEAllSuperTypes());
+        }
         if (builderContext.getAncestors().containsKey(join)) {
             builderContext.getRdbmsBuilder().addAncestorJoins(joins, join, builderContext);
         }
