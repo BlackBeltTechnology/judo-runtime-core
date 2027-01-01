@@ -7,7 +7,7 @@ feature or JOIN node passes through here on its way to an `RdbmsField` / `RdbmsJ
 
 - `@Builder RdbmsBuilder(RdbmsResolver, RdbmsParameterMapper, IdentifierProvider, Coercer,
   AncestorNameFactory, DescendantNameFactory, VariableResolver, RdbmsModel, AsmModel,
-  MapperFactory, Dialect)` — every parameter is `@NonNull`.
+  MapperFactory, Dialect, ZoneId)` — every parameter except `ZoneId` is `@NonNull`.
 - `mapFeatureToRdbms(ParameterType, RdbmsBuilderContext)` → `Stream<RdbmsField>`.
 - `getTableName(EClass)` / `getColumnName(EAttribute)` — delegate to `RdbmsResolver`
   (`rdbmsTable(...).getSqlName()`, `rdbmsField(...).getSqlName()`).

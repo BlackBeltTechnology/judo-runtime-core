@@ -1,6 +1,6 @@
 # `RdbmsResultSet.java`
 
-The statement assembler of the RDBMS query layer (768 lines, read at signature level per
+The statement assembler of the RDBMS query layer (930 lines, read at signature level per
 contract R5). One instance corresponds to one `SubSelect` node and renders a complete
 `SELECT … FROM … JOIN … WHERE … GROUP BY … ORDER BY … LIMIT … OFFSET`.
 
@@ -8,11 +8,13 @@ contract R5). One instance corresponds to one `SubSelect` node and renders a com
 
 - `@Builder private RdbmsResultSet(@NonNull SubSelect query, RdbmsBuilderContext
   builderContext, boolean filterByInstances, DAO.Seek seek, boolean withoutFeatures,
-  Map<String,Object> mask, boolean skipParents, boolean count)` — the builder is the only
-  entry point; the constructor performs the whole assembly.
+  Map<String,Object> mask, boolean skipParents, boolean count, boolean correlated)` — the
+  builder is the only entry point; the constructor performs the whole assembly.
 - `toSql(SqlConverterContext)` (override of `RdbmsField`).
 - `@Getter` exposure of the accumulated `joins` / `conditions` state used by enclosing
   builders.
+- `isLateral()` — true when `owner` is set and selected neither by parent ids nor by the navigation; such a result set must be joined as LATERAL; `@Getter`
+  `enclosingOwnerAlias` is set by conversion to SQL, only when `isLateral()`; otherwise null.
 
 **Assembly order in the constructor**
 
@@ -20,10 +22,11 @@ Derives a private `RdbmsBuilderContext` via `builderContext.toBuilder()` carryin
 result set's own `ancestors`/`descendants` maps, resolves `baseTableName` from
 `query.getSelect().getType()`, then in sequence: `addColumnFeatures` (mask-filtered),
 `addAncestorJoins`, `addAggregatedFeatures`, `addFilterByInstancesConditions` (only when
-`filterByInstances`), `addSubSelectJoins` (skipped when `withoutFeatures` unless the
-select is aggregated), `isGrouped`, then either `addNavigationJoins` (when navigation
-joins exist) or `addOrderByFeatures`, per-`OrderBy` field collection, `addFilterJoins`,
-seek conditions, and a final ancestor-join pass.
+`filterByInstances`), `addOwnerJoin` (only when `owner` is resolved), `addSubSelectJoins`
+(skipped when `withoutFeatures` unless the select is aggregated), `isGrouped`, then either
+`addNavigationJoins` (when navigation joins exist) or `addOrderByFeatures`, per-`OrderBy`
+field collection, `addFilterJoins`, seek conditions, a final ancestor-join pass, and
+`addOwnerAncestorJoins` (only when `owner` is resolved).
 
 **Rendering helpers**
 
