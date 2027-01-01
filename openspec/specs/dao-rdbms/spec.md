@@ -117,6 +117,11 @@ The DAO SHALL support retrieving entities by identifier, retrieving all instance
 - **WHEN** the relation is read for one or for several owners
 - **THEN** the aggregation SHALL be calculated for each listed record with the attributes of its owner
 
+#### Scenario: Inherited members in lambdas
+- **GIVEN** a getter expression with a lambda that uses an attribute or a relation inherited from a parent type, of the listed record, of a related record or of the owner
+- **WHEN** it is used in a filter, in a sort key, in `exists` or in an aggregation
+- **THEN** the system SHALL return the same records as for members of the type itself
+
 #### Scenario: Get all entities of a type
 - **GIVEN** a valid `EClass`
 - **WHEN** `AbstractRdbmsDAO.getAllOf(EClass)` is called
