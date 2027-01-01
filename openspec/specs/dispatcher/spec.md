@@ -148,6 +148,12 @@ A public member is any structural feature of the type (including inherited ones)
 - **WHEN** it converts several payloads in succession
 - **THEN** every conversion keeps and removes exactly the same keys as a conversion run in isolation
 
+#### Scenario: Invalid value in a query customizer
+- **GIVEN** a list, range or export request with a filter value or an operator that cannot be converted to its type
+- **WHEN** the request is converted
+- **THEN** a validation error with the code `CONVERSION_FAILED` and the location of the value SHALL be returned
+- **AND** invalid values of the form that is sent with a range request SHALL still be ignored
+
 ### Requirement: Actor Authentication and Resolution
 `DefaultActorResolver` SHALL authenticate actors by resolving the principal's client type, querying the DAO for matching records, and throwing `AccessDeniedException` when no actor is found.
 
