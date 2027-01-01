@@ -96,6 +96,8 @@ public class RequestConverter {
 
     public static final String IS_ROOT_KEY = "isRoot";
 
+    private static final String QUERY_CUSTOMIZER_ANNOTATION = "queryCustomizer";
+
     private static final boolean VALIDATE_FOR_CREATE_OR_UPDATE_DEFAULT = false;
     private static final boolean NO_TRAVERSE_DEFAULT = false;
     private static final boolean VALIDATE_MISSING_FEATURES_DEFAULT = true;
@@ -195,7 +197,7 @@ public class RequestConverter {
 
         EList<EAttribute> attributes = transferObjectType.getEAllAttributes();
         for (EAttribute attribute : attributes) {
-            processAttribute(instance, attribute, validationResults, validate, feedbackContext, ignoreInvalidValues);
+            processAttribute(instance, attribute, validationResults, validate, feedbackContext, ignoreInvalidValues, isPartOfQueryCustomizer(ctx));
         }
 
         EList<EReference> references = transferObjectType.getEAllReferences();
@@ -214,6 +216,15 @@ public class RequestConverter {
         instance.entrySet().removeIf(entry -> transferObjectType.getEAllStructuralFeatures().stream()
                                                                 .noneMatch(f -> Objects.equals(f.getName(), entry.getKey()))
                                               && !keepProperties.contains(entry.getKey()));
+    }
+
+    /**
+     * Filters, ordering and paging of a query. An invalid value of them must not be ignored: null is a valid filter value, it means
+     * that the attribute has no value.
+     */
+    private boolean isPartOfQueryCustomizer(PayloadTraverser.PayloadTraverserContext ctx) {
+        return AsmUtils.annotatedAsTrue(transferObjectType, QUERY_CUSTOMIZER_ANNOTATION) ||
+                ctx.getPath().stream().anyMatch(e -> AsmUtils.annotatedAsTrue(e.getReference().getEReferenceType(), QUERY_CUSTOMIZER_ANNOTATION));
     }
 
     private void removeNonCreatableReferenceElements(Payload instance, EReference reference) {
@@ -287,7 +298,7 @@ public class RequestConverter {
         return validationResults;
     }
 
-    private void processAttribute(final Payload instance, final EAttribute attribute, Collection<ValidationResult> validationResults, final boolean validate, final Map<String, Object> validationContext, final boolean ignoreInvalidValue) {
+    private void processAttribute(final Payload instance, final EAttribute attribute, Collection<ValidationResult> validationResults, final boolean validate, final Map<String, Object> validationContext, final boolean ignoreInvalidValue, final boolean partOfQueryCustomizer) {
         final Object value = instance.get(attribute.getName());
 
         final String containerLocation = (String) validationContext.getOrDefault(LOCATION_KEY, "");
@@ -319,8 +330,8 @@ public class RequestConverter {
                     validationResults,
                     ERROR_INVALID_FILE_TOKEN);
         } catch (RuntimeException ex) {
-            if (!ignoreInvalidValue) {
-                if (!validate) {
+            if (!ignoreInvalidValue || partOfQueryCustomizer) {
+                if (!validate && !partOfQueryCustomizer) {
                     throw ex;
                 } else {
                     addValidationError(
