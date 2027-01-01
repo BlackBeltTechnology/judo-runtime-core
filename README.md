@@ -10,7 +10,7 @@ The framework ships two parallel dependency injection stacks: **Google Guice** f
 
 ## Module Architecture
 
-The 31 modules form a layered dependency graph. Core abstractions sit at the top, with concrete implementations and integration modules below.
+The 32 modules form a layered dependency graph. Core abstractions sit at the top, with concrete implementations and integration modules below.
 
 ```mermaid
 graph TD
@@ -32,6 +32,7 @@ graph TD
 
     SEC --> SEC_KC[security-keycloak<br/>Keycloak Provider]
     SEC_KC --> SEC_KC_CXF[security-keycloak-cxf<br/>CXF Integration]
+    KC_ADMIN[keycloak-admin<br/>Keycloak client for applications]
 
     CORE --> AM_API[accessmanager-api<br/>Access Control API]
     AM_API --> AM[accessmanager<br/>Permission Checking]
