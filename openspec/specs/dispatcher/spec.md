@@ -98,6 +98,12 @@ The dispatcher SHALL execute read operations in a transaction that always rolls 
 - **WHEN** `RequestConverter.convert` processes the payload
 - **THEN** a `ValidationException` is thrown containing all `ValidationResult` entries
 
+#### Scenario: Invalid value in a query customizer
+- **GIVEN** a list, range or export request with a filter value or an operator that cannot be converted to its type
+- **WHEN** the request is converted
+- **THEN** a validation error with the code `CONVERSION_FAILED` and the location of the value SHALL be returned
+- **AND** invalid values of the form that is sent with a range request SHALL still be ignored
+
 ### Requirement: Response Payload Conversion
 `ResponseConverter` SHALL convert outbound payloads by mapping enumeration ordinals to literals, coercing attribute values, and converting binary data to download tokens. It SHALL also filter every response row, including every nested embedded row, down to the contract of that row's transfer object type. A key SHALL be kept if and only if both of these hold:
 - the key is a public member of the row's type, or a configured keep property (metadata key)
