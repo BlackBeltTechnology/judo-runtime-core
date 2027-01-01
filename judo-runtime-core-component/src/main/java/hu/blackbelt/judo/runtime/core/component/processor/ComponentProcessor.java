@@ -51,14 +51,21 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Generates plain Java code from the OSGi annotations {@code @Component}, {@code @Reference}, {@code @Activate} and
  * {@code @Deactivate}: one {@code ApplicationComponent} for each component, in its package, and one
  * {@code ComponentModule} for the jar, with the name of the option {@value #MODULE}.
+ * <p>
+ * A service that a component registers itself when it is activated has to be declared with {@code @Capability}, as OSGi
+ * demands it too.
  * <p>
  * What does not work without Karaf is an error of the compiler. Everything that only controls when a service appears or
  * disappears has no influence: policy, policyOption, immediate, unbind, updated, {@code @Modified}.
@@ -70,6 +77,8 @@ public final class ComponentProcessor extends AbstractProcessor {
     static final String MODULE = "judo.component.module";
     static final String ANNOTATIONS = "org.osgi.service.component.annotations.";
     private static final String RUNTIME = "hu.blackbelt.judo.runtime.core.component.";
+    private static final String BUNDLE = "org.osgi.annotation.bundle.";
+    private static final Pattern OBJECT_CLASS = Pattern.compile("objectClass(?::List(?:<String>)?)?=\"?([^\"]*)\"?");
     private static final Set<String> COMPONENT_WITHOUT_INFLUENCE = Set.of("immediate", "xmlns");
     private static final Set<String> REFERENCE_WITHOUT_INFLUENCE = Set.of("name", "policy", "policyOption", "unbind", "updated", "fieldOption");
 
@@ -162,6 +171,7 @@ public final class ComponentProcessor extends AbstractProcessor {
             declaration.append("        configuration(").append(literal(pid == null || pid.equals("$") ? name : pid)).append(", ").append(policy.equals("REQUIRE")).append(");\n");
         }
         services.forEach(service -> declaration.append("        provides(").append(erased(service)).append(".class);\n"));
+        registered(type).forEach(service -> declaration.append("        registers(").append(service).append(".class);\n"));
         type.getEnclosedElements().stream().filter(member -> annotation(member, "Reference") != null).sorted(Comparator.comparing(ComponentProcessor::referenceName))
                 .forEach(member -> reference(type, member, declaration, connect));
         final String generatedName = processingEnv.getElementUtils().getBinaryName(type) + "_Component";
@@ -366,6 +376,28 @@ public final class ComponentProcessor extends AbstractProcessor {
                 : member.getModifiers().contains(Modifier.PRIVATE) ? "set(component, " + type.getQualifiedName() + ".class, " + literal(member.getSimpleName().toString()) + ", " + get + ")"
                 : "component." + member.getSimpleName() + " = " + get;
         connect.append(optional ? "        if (services.has(" + service + ".class)) {\n            " + set + ";\n        }\n" : "        " + set + ";\n");
+    }
+
+    /**
+     * {@code @Capability(namespace = "osgi.service", attribute = "objectClass=...")} says which services the component
+     * registers itself. The annotation is only documentation for the resolver of OSGi, so an unknown name is no error.
+     */
+    private List<String> registered(final TypeElement type) {
+        return type.getAnnotationMirrors().stream().flatMap(annotation -> switch (annotation.getAnnotationType().toString()) {
+            case BUNDLE + "Capability" -> Stream.of(annotation);
+            case BUNDLE + "Capabilities" -> elements(annotation, "value").map(AnnotationMirror.class::cast);
+            default -> Stream.empty();
+        }).filter(capability -> elements(capability, "namespace").anyMatch("osgi.service"::equals))
+                .flatMap(capability -> elements(capability, "attribute")).map(attribute -> OBJECT_CLASS.matcher(attribute.toString())).filter(Matcher::matches)
+                .flatMap(names -> Stream.of(names.group(1).trim().split("\\s*,\\s*")))
+                .map(name -> processingEnv.getElementUtils().getTypeElement(name.replace('$', '.')))
+                .filter(Objects::nonNull).map(service -> erased(service.asType())).distinct().toList();
+    }
+
+    /** Empty if the attribute is not set. */
+    private static Stream<Object> elements(final AnnotationMirror annotation, final String attribute) {
+        final AnnotationValue value = values(annotation).get(attribute);
+        return value == null ? Stream.empty() : list(value.getValue()).stream();
     }
 
     private static void visible(final ExecutableElement method) {

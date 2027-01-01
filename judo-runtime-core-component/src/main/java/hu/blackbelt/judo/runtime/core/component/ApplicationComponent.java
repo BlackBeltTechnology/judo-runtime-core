@@ -50,6 +50,7 @@ public abstract class ApplicationComponent<T> {
     private final String name;
     private final Map<String, Object> properties = new HashMap<>();
     private final List<Class<?>> provided = new ArrayList<>();
+    private final List<Class<?>> registered = new ArrayList<>();
     private final List<Use> uses = new ArrayList<>();
     private String configurationPid;
     private boolean configurationRequired;
@@ -71,6 +72,11 @@ public abstract class ApplicationComponent<T> {
 
     protected final void provides(final Class<?> type) {
         provided.add(type);
+    }
+
+    /** The component does not implement the service, it registers an instance when it is activated. */
+    protected final void registers(final Class<?> type) {
+        registered.add(type);
     }
 
     protected final void uses(final Class<?> type, final String filter) {
@@ -143,6 +149,10 @@ public abstract class ApplicationComponent<T> {
 
     final List<Class<?>> getProvided() {
         return provided;
+    }
+
+    final List<Class<?>> getRegistered() {
+        return registered;
     }
 
     final List<Use> getUses() {
