@@ -122,6 +122,11 @@ The DAO SHALL support retrieving entities by identifier, retrieving all instance
 - **WHEN** it is used in a filter, in a sort key, in `exists` or in an aggregation
 - **THEN** the system SHALL return the same records as for members of the type itself
 
+#### Scenario: Contains a selected record
+- **GIVEN** `contains` with a record that is selected from a relation by `any`, `head` or `tail`, i.e. `self.favourites!contains(self.favourites!any())`
+- **WHEN** the expression is evaluated
+- **THEN** it SHALL be true if the collection has the selected record, and false if it has not or if no record is selected
+
 #### Scenario: Get all entities of a type
 - **GIVEN** a valid `EClass`
 - **WHEN** `AbstractRdbmsDAO.getAllOf(EClass)` is called
