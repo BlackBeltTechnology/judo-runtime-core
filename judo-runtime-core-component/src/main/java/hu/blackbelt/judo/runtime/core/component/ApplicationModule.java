@@ -28,6 +28,7 @@ import com.google.inject.Module;
 import hu.blackbelt.judo.runtime.core.component.ApplicationComponent.Services;
 import hu.blackbelt.judo.runtime.core.component.ApplicationComponent.Use;
 import org.osgi.framework.Constants;
+import org.osgi.framework.Filter;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.InvalidSyntaxException;
 import org.slf4j.Logger;
@@ -190,16 +191,29 @@ public final class ApplicationModule extends AbstractModule {
         component.getRegistered().stream().filter(Class::isInterface).forEach(type -> standIns.putIfAbsent(type, new StandIn(type, component)));
     }
 
-    /** There is one model and one service of each type, so a filter may only select this model. Other attributes are never compared, not even in a negation. */
+    /** There is only one model, so a filter for the model has to select this one. */
     private void checkFilter(final ApplicationComponent<?> component, final Use use) {
         try {
-            if (use.filter() != null && (!FrameworkUtil.createFilter(use.filter()).match(platform)
-                    || !FILTER_ATTRIBUTE.matcher(use.filter()).results().allMatch(attribute -> platform.containsKey(attribute.group(1))))) {
-                throw new IllegalStateException("Without Karaf a filter can only select the model of the application: " + use.filter()
-                        + " for " + use.type().getName() + " in " + component.getName());
+            if (use.filter() != null && !FrameworkUtil.createFilter(use.filter()).match(platform) && !selectsComponent(use.filter())) {
+                throw new IllegalStateException("The application has another model: " + use.filter() + " for " + use.type().getName() + " in " + component.getName());
             }
         } catch (InvalidSyntaxException e) {
             throw new IllegalArgumentException("Invalid filter " + use.filter() + " in " + component.getName(), e);
+        }
+    }
+
+    /** A filter with other attributes than those of the model can only mean the properties of a component, also in a negation. */
+    private boolean selectsComponent(final String filter) {
+        return filter != null && !FILTER_ATTRIBUTE.matcher(filter).results().allMatch(attribute -> platform.containsKey(attribute.group(1)));
+    }
+
+    /** The components with the property values of the filter. Their properties never change. */
+    private List<ApplicationComponent<?>> selected(final Class<?> type, final String filter) {
+        try {
+            final Filter selection = FrameworkUtil.createFilter(filter);
+            return providers.getOrDefault(type, List.of()).stream().filter(component -> selection.match(new Hashtable<>(component.publicProperties()))).toList();
+        } catch (InvalidSyntaxException e) {
+            throw new IllegalArgumentException("Invalid filter " + filter, e);
         }
     }
 
@@ -257,9 +271,9 @@ public final class ApplicationModule extends AbstractModule {
                 .forEach(pid -> log.warn("No component uses the configuration {}", pid));
         final Map<Key<?>, Binding<?>> bindings = injector.getBindings();
         fail("Components with missing services", components.stream().flatMap(component -> component.getUses().stream()
-                .filter(use -> !bindings.containsKey(Key.get(use.type())))
-                .filter(use -> !use.optional() || providers.containsKey(use.type()))
-                .map(use -> component.getName() + " needs " + use.type().getName() + reason(use.type()))).toList());
+                .filter(use -> selectsComponent(use.filter()) ? selected(use.type(), use.filter()).size() != 1 : !bindings.containsKey(Key.get(use.type())))
+                .filter(use -> !use.optional() || (selectsComponent(use.filter()) ? !selected(use.type(), use.filter()).isEmpty() : providers.containsKey(use.type())))
+                .map(use -> component.getName() + " needs " + use.type().getName() + reason(use))).toList());
 
         final Services services = new Services() {
             @Override
@@ -270,6 +284,16 @@ public final class ApplicationModule extends AbstractModule {
             @Override
             public <S> S get(final Class<S> type) {
                 return injector.getInstance(type);
+            }
+
+            @Override
+            public boolean has(final Class<?> type, final String filter) {
+                return selectsComponent(filter) ? !selected(type, filter).isEmpty() : has(type);
+            }
+
+            @Override
+            public <S> S get(final Class<S> type, final String filter) {
+                return selectsComponent(filter) ? type.cast(selected(type, filter).get(0).getInstance()) : get(type);
             }
         };
         components.forEach(component -> component.connect(services));
@@ -283,10 +307,16 @@ public final class ApplicationModule extends AbstractModule {
         log.info("{} components of the application are active", active.size());
     }
 
-    private String reason(final Class<?> type) {
+    private String reason(final Use use) {
+        final Class<?> type = use.type();
         final List<ApplicationComponent<?>> all = providers.getOrDefault(type, List.of());
-        return all.size() > 1 ? ", but there are several: " + all.stream().map(ApplicationComponent::getName).toList()
+        return selectsComponent(use.filter()) ? " with " + use.filter() + ", selected of " + names(all) + ": " + names(selected(type, use.filter()))
+                : all.size() > 1 ? ", but there are several: " + names(all)
                 : withoutConfiguration.containsKey(type) ? " (" + withoutConfiguration.get(type) + ")" : "";
+    }
+
+    private static List<String> names(final List<ApplicationComponent<?>> components) {
+        return components.stream().map(ApplicationComponent::getName).toList();
     }
 
     private void activate(final ApplicationComponent<?> component, final Set<ApplicationComponent<?>> visited) {

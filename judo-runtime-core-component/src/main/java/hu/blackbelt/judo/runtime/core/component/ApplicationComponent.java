@@ -42,6 +42,10 @@ public abstract class ApplicationComponent<T> {
         boolean has(Class<?> type);
 
         <S> S get(Class<S> type);
+
+        boolean has(Class<?> type, String filter);
+
+        <S> S get(Class<S> type, String filter);
     }
 
     record Use(Class<?> type, boolean optional, String filter) {

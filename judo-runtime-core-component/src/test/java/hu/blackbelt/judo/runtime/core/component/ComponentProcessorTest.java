@@ -185,9 +185,32 @@ public class ComponentProcessorTest {
         source("B", "@Component", "", "@Reference(target = \"(&(judo.model.name=shop)(type=composite))\") First first;");
         start();
 
-        source("C", "@Component", "", "@Reference(target = \"(color=red)\") First first;");
+        source("C", "@Component", "", "@Reference(target = \"(judo.model.name=other)\") First first;");
         final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
-        assertTrue(e.getMessage().startsWith("Without Karaf a filter can only select the model of the application: (color=red)"), e.getMessage());
+        assertEquals("The application has another model: (judo.model.name=other) for " + First.class.getName() + " in shop.C", e.getMessage());
+    }
+
+    /** As the real and the stub client of ParkHere. The configuration can change a property. */
+    @Test
+    void filterSelectsAComponentByItsProperties() throws Exception {
+        source("A", "@Component(property = \"profile=real\")", "implements First", "public Object get() { return \"A\"; }");
+        source("B", "@Component(property = \"profile=other\")", "implements First", "public Object get() { return \"B\"; }");
+        source("C", "@Component", "implements Second", "@Reference(target = \"(profile=real)\") First real; @Reference(target = \"(profile=stub)\") First stub;"
+                + "@Reference(target = \"(profile=none)\", cardinality = ReferenceCardinality.OPTIONAL) First none; public Object get() { return real.get() + \"\" + stub.get() + none; }");
+        configurations.put("shop.B", Map.of("profile", "stub"));
+        assertEquals("ABnull", start().getInstance(Second.class).get());
+    }
+
+    @Test
+    void filterHasToSelectOneComponent() throws Exception {
+        source("A", "@Component(property = \"color=red\")", "implements First", "public Object get() { return null; }");
+        source("B", "@Component(property = \"color=red\")", "implements First", "public Object get() { return null; }");
+        source("C", "@Component", "", "@Reference(target = \"(color=red)\") First red; @Reference(target = \"(color=blue)\") First blue;"
+                + "@Reference(target = \"(color=red)\", cardinality = ReferenceCardinality.OPTIONAL) First some;");
+        final String all = "[shop.A, shop.B]";
+        final String first = "\n  shop.C needs " + First.class.getName() + " with ";
+        assertEquals("Components with missing services: 3" + first + "(color=blue), selected of " + all + ": []" + first + "(color=red), selected of " + all + ": " + all
+                + first + "(color=red), selected of " + all + ": " + all, assertThrows(IllegalStateException.class, this::start).getMessage());
     }
 
     /** A negation is true for each attribute that nobody compares. */
@@ -196,7 +219,7 @@ public class ComponentProcessorTest {
         source("A", "@Component(property = \"color=red\")", "implements First", "public Object get() { return null; }");
         source("B", "@Component", "", "@Reference(target = \"(&(judo.model.name=shop)(!(color=red)))\") First first;");
         final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
-        assertTrue(e.getMessage().startsWith("Without Karaf a filter can only select the model of the application: "), e.getMessage());
+        assertTrue(e.getMessage().endsWith("(!(color=red))), selected of [shop.A]: []"), e.getMessage());
     }
 
     /** Karaf calls methods with these names without an annotation, also those of a base class. Other methods with the name are not meant. */

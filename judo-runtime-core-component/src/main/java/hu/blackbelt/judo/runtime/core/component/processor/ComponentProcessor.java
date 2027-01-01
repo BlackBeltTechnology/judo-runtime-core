@@ -371,11 +371,12 @@ public final class ComponentProcessor extends AbstractProcessor {
             throw new Unsupported(member, "@Reference of type " + service);
         }
         declaration.append("        ").append(optional ? "mayUse(" : "uses(").append(service).append(".class, ").append(filter == null ? "null" : literal(filter)).append(");\n");
-        final String get = "services.get(" + service + ".class)";
+        final String key = service + ".class" + (filter == null ? "" : ", " + literal(filter));
+        final String get = "services.get(" + key + ")";
         final String set = member instanceof ExecutableElement ? "component." + member.getSimpleName() + "(" + get + ")"
                 : member.getModifiers().contains(Modifier.PRIVATE) ? "set(component, " + type.getQualifiedName() + ".class, " + literal(member.getSimpleName().toString()) + ", " + get + ")"
                 : "component." + member.getSimpleName() + " = " + get;
-        connect.append(optional ? "        if (services.has(" + service + ".class)) {\n            " + set + ";\n        }\n" : "        " + set + ";\n");
+        connect.append(optional ? "        if (services.has(" + key + ")) {\n            " + set + ";\n        }\n" : "        " + set + ";\n");
     }
 
     /**

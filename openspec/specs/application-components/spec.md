@@ -28,6 +28,11 @@ All components SHALL be created before the injector exists, then connected, then
 - **WHEN** a component refers to a type that several components provide
 - **THEN** the start SHALL fail and name the providers
 
+#### Scenario: Filter on the properties of a component
+- **GIVEN** two components that provide the same type, one with the property `profile=real`
+- **WHEN** a reference has the target `(profile=real)`
+- **THEN** it SHALL get that component, and the start SHALL fail if the filter does not select exactly one
+
 #### Scenario: Activation fails
 - **WHEN** a component fails to activate
 - **THEN** the components that are active SHALL be deactivated in reverse order
