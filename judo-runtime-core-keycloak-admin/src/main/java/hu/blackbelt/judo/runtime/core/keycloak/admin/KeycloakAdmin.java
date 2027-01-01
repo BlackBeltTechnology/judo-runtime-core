@@ -160,7 +160,7 @@ public final class KeycloakAdmin implements AutoCloseable {
      */
     public String post(Object body, String path, Object... values) {
         return call("POST", body, path, values).headers().firstValue("Location")
-                .map(location -> location.substring(location.lastIndexOf('/') + 1))
+                .map(location -> Path.decode(location.substring(location.lastIndexOf('/') + 1)))
                 .orElse(null);
     }
 
@@ -299,8 +299,8 @@ public final class KeycloakAdmin implements AutoCloseable {
         try {
             return objectMapper.writeValueAsString(body);
         } catch (JsonProcessingException e) {
-            e.clearLocation();
-            throw new IllegalArgumentException(name + ": data cannot be written as JSON", e);
+            // The original exception contains keys of the data
+            throw new IllegalArgumentException(name + ": data cannot be written as JSON");
         }
     }
 

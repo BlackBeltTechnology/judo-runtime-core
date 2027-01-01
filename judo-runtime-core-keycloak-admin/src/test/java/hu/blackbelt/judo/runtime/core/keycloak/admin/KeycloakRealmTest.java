@@ -115,6 +115,9 @@ class KeycloakRealmTest {
                 login.realm("test").list("users");
                 return true;
             } catch (KeycloakAdminException e) {
+                if (e.getStatus() != 401 && e.getStatus() != 403) {
+                    throw e;
+                }
                 // 403: logged in, but is not an administrator
                 return e.getStatus() == 403;
             }
@@ -231,6 +234,14 @@ class KeycloakRealmTest {
             assertEquals(500, sending.getStatus());
             assertEquals(500, assertThrows(KeycloakAdminException.class,
                     () -> realm.sendActionsEmail(id, List.of("UPDATE_PASSWORD"), null, null, null)).getStatus());
+        }
+
+        @Test
+        void idOfACreatedObjectCanBeUsedInFurtherCalls() {
+            String name = realm.post(Map.of("name", "fő + 100%"), "roles");
+
+            assertEquals("fő + 100%", name);
+            assertEquals(name, realm.get("roles/{role}", name).get("name"));
         }
 
         @Test

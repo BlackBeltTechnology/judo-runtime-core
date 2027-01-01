@@ -239,6 +239,15 @@ class KeycloakAdminTest {
     }
 
     @Test
+    void dataThatCannotBeWrittenDoNotReachTheLog() {
+        StringWriter trace = new StringWriter();
+        assertThrows(IllegalArgumentException.class, () -> admin.post(Map.of("LEAK", new Object()), "realms"))
+                .printStackTrace(new PrintWriter(trace));
+
+        assertFalse(trace.toString().contains("LEAK"), trace::toString);
+    }
+
+    @Test
     void doesNotSendTheTokenToARedirectTarget() {
         answers.add(new Answer(302, "<html>moved</html>"));
 
