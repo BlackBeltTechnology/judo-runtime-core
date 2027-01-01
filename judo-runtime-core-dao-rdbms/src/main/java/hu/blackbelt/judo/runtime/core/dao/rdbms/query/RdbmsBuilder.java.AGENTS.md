@@ -47,3 +47,5 @@ partially initialised builder and must not call back into it during `getMappers`
   counter is never reset, so aliases are unique per builder instance, not per query.
 
 Optional builder field `zoneId`: time zone of expressions, null → JVM zone. See change: JNG-6485.
+
+`insertAncestorJoins(joins, node, ctx)`: parent types joined directly after node, later conditions can use them. `exposeOuterAncestors`: parent types of outer records used by nested query passed to enclosing query. See change: JNG-6569

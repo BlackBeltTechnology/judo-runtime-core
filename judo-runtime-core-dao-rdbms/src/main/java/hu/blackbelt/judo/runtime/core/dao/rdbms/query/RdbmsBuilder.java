@@ -20,6 +20,9 @@ package hu.blackbelt.judo.runtime.core.dao.rdbms.query;
  * #L%
  */
 
+import java.util.stream.IntStream;
+import org.eclipse.emf.common.util.UniqueEList;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.ContainerReferenceUtil;
 import hu.blackbelt.judo.dao.api.IdentifierProvider;
 import hu.blackbelt.judo.dispatcher.api.VariableResolver;
 import hu.blackbelt.judo.meta.asm.runtime.AsmModel;
@@ -234,6 +237,35 @@ public class RdbmsBuilder {
 
     public void addAncestorJoins(final Collection<RdbmsJoin> joins, final Node node, RdbmsBuilderContext builderContext) {
         ancestorJoinsProcessor.process(joins, node, builderContext);
+    }
+
+    /**
+     * Join the parent types of a node that is already in the query. They are added directly after the node, because the conditions
+     * of the following joins can use inherited attributes.
+     *
+     * @param joins joins of the query
+     * @param node  node of the query, it is the FROM table if it is not among the joins
+     */
+    public void insertAncestorJoins(final List<RdbmsJoin> joins, final Node node, final RdbmsBuilderContext builderContext) {
+        if (!builderContext.getAncestors().containsKey(node)) {
+            return;
+        }
+        final List<RdbmsJoin> extended = new ArrayList<>(joins);
+        addAncestorJoins(extended, node, builderContext);
+        final int index = IntStream.range(0, joins.size())
+                .filter(i -> Objects.equals(joins.get(i).getAlias(), node.getAlias()))
+                .findFirst().orElse(-1) + 1;
+        joins.addAll(index, new ArrayList<>(extended.subList(joins.size(), extended.size())));
+    }
+
+    /**
+     * Parent types of the outer records that are used by a nested query have to be joined by the query of the outer record.
+     */
+    public static void exposeOuterAncestors(final Map<Node, List<EClass>> ancestors, final SubSelect nestedQuery,
+                                            final RdbmsBuilderContext enclosingContext) {
+        ContainerReferenceUtil.getOuterNodes(nestedQuery).stream()
+                .filter(ancestors::containsKey)
+                .forEach(n -> enclosingContext.getAncestors().computeIfAbsent(n, k -> new UniqueEList<>()).addAll(ancestors.get(n)));
     }
 
     public void addFilterJoinsAndConditions(FilterJoinProcessorParameters params, RdbmsBuilderContext builderContext) {

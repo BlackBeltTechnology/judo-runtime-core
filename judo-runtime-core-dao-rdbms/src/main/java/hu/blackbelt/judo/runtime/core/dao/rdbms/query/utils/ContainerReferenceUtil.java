@@ -166,7 +166,10 @@ public class ContainerReferenceUtil {
         return query.getBase() instanceof Select && !outerNodes.contains(query.getBase());
     }
 
-    private static Set<Node> getOuterNodes(final SubSelect query) {
+    /**
+     * Get the records of the enclosing queries, the closest one is the first.
+     */
+    public static Set<Node> getOuterNodes(final SubSelect query) {
         final Set<Node> nodes = new LinkedHashSet<>();
         EObject current = query.eContainer();
         while (current != null) {

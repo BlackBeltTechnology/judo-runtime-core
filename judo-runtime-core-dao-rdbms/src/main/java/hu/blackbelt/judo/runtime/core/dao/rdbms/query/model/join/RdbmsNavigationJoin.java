@@ -342,9 +342,12 @@ public class RdbmsNavigationJoin extends RdbmsJoin {
         }
         aggregatedNavigation = !aggregations.isEmpty();
 
+        query.getNavigationJoins().forEach(j -> j.getOrderBys().forEach(o -> rdbmsBuilder.insertAncestorJoins(subJoins, o, navigationBuilderContext)));
+        rdbmsBuilder.insertAncestorJoins(subJoins, query.getBase(), navigationBuilderContext);
         if (joinedOwner != null) {
-            rdbmsBuilder.addAncestorJoins(subJoins, joinedOwner, navigationBuilderContext);
+            rdbmsBuilder.insertAncestorJoins(subJoins, joinedOwner, navigationBuilderContext);
         }
+        RdbmsBuilder.exposeOuterAncestors(subAncestors, query, builderContext);
     }
 
     private static Node getFilteredNode(final Filter filter) {

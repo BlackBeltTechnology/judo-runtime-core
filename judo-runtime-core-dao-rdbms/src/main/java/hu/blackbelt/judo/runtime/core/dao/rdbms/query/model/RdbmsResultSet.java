@@ -201,6 +201,7 @@ public class RdbmsResultSet extends RdbmsField {
         if (owner != null) {
             addOwnerAncestorJoins();
         }
+        RdbmsBuilder.exposeOuterAncestors(ancestors, query, builderContext);
     }
 
     /**
@@ -511,6 +512,7 @@ public class RdbmsResultSet extends RdbmsField {
             final List<RdbmsOrderBy> newOrderBys =getRdbmsOrderBy(resultSetBuilderContext, orderBy);
             columns.addAll(newOrderBys.stream().map(o -> o.getRdbmsField()).collect(Collectors.toList()));
             orderBys.addAll(newOrderBys);
+            rdbmsBuilder.insertAncestorJoins(joins, orderBy, resultSetBuilderContext);
         }
     }
 
