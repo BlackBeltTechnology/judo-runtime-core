@@ -838,6 +838,7 @@ public class SelectStatementExecutor extends StatementExecutor {
         final Map<Target, Map<Serializable, Payload>> results = query.getSelect().getTargets().stream()
                 .collect(Collectors.toMap(target -> target, target -> new LinkedHashMap<>()));
         AtomicLong recordNumber = new AtomicLong(0);
+        final SelectStatementExecutorQueryMetaCache metaCache = count ? null : new SelectStatementExecutorQueryMetaCache(query, mask, referenceChain);
 
         for (SelectStatementExecutor.Chunk chunk : chunks) {
             if (log.isDebugEnabled()) {
@@ -879,8 +880,15 @@ public class SelectStatementExecutor extends StatementExecutor {
                     resultSet = jdbcTemplate.query(sql, sqlParameters, ROW_MAPPER);
                 }
                 try (MetricsCancelToken ct = metricsCollector.start(METRICS_SELECT_PROCESSING)) {
-                    mapResults(results, jdbcTemplate, query, resultSet, chunk, mask, referenceChain, withoutFeatures, queryParameters, subSelectStack);
+                    mapResults(results, query, resultSet, chunk, metaCache, withoutFeatures);
                 }
+            }
+        }
+
+        // once, after the last chunk: records of different chunks can refer to the same record
+        if (!count && !withoutFeatures) {
+            try (MetricsCancelToken ct = metricsCollector.start(METRICS_SELECT_PROCESSING)) {
+                runSubQueries(jdbcTemplate, query, metaCache, results, mask, queryParameters, subSelectStack);
             }
         }
 
@@ -890,19 +898,13 @@ public class SelectStatementExecutor extends StatementExecutor {
     }
 
     private void mapResults(final Map<Target, Map<Serializable, Payload>> results,
-                            final NamedParameterJdbcTemplate jdbcTemplate,
                             final SubSelect query,
                             final List<Map<String, Object>> resultSet,
                             final SelectStatementExecutor.Chunk chunk,
-                            final Map<String, Object> mask,
-                            final List<EReference> referenceChain,
-                            final boolean withoutFeatures,
-                            final Map<String, Object> queryParameters,
-                            final Stack<SubSelect> subSelectStack
-                            ) {
+                            final SelectStatementExecutorQueryMetaCache metaCache,
+                            final boolean withoutFeatures) {
         // key used to identify parent instance in subselects
         final String parentKey = RdbmsAliasUtil.getParentIdColumnAlias(query.getContainer());
-        final SelectStatementExecutorQueryMetaCache metaCache = new SelectStatementExecutorQueryMetaCache(query, mask, referenceChain);
 
         for (Map<String, Object> record : resultSet) {
 
@@ -1029,6 +1031,17 @@ public class SelectStatementExecutor extends StatementExecutor {
                 recordsByTarget.put(target, null);
             }
 
+            // a joined record can come again in several rows: keep the first payload, because the earlier rows refer to it
+            // and its lists are filled by subqueries later
+            idsByTarget.forEach((target, id) -> {
+                if (id != null && !Objects.equals(query.getSelect().getMainTarget(), target)) {
+                    final Payload earlier = results.get(target).get(id);
+                    if (earlier != null) {
+                        recordsByTarget.put(target, earlier);
+                    }
+                }
+            });
+
             for (Target target : query.getSelect().getTargets().stream()
                     .filter(target -> recordsByTarget.get(target) != null).toList()) {
                 if (log.isTraceEnabled()) {
@@ -1087,20 +1100,26 @@ public class SelectStatementExecutor extends StatementExecutor {
                 log.trace("Records by target:\n{}", recordsByTarget);
             }
         }
+    }
 
-        if (!withoutFeatures) {
-            for (Pair<List<EReference>, List<SubSelect>> e : metaCache.getSingleEmbeddedReferences()) {
-                for (SubSelect subSelect : e.getValue()) {
-                    long cnt = subSelectStack.stream().filter(s -> s == subSelect).count();
-                    if (cnt < maximumRecursionCount) {
-                        subSelectStack.push(subSelect);
-                        try {
-                            runSubQuery(jdbcTemplate, query, subSelect, e.getKey(), results,
-                                    mask != null ? (Map<String, Object>) mask.get(subSelect.getTransferRelation().getName()) : null,
-                                    queryParameters, subSelectStack);
-                        } finally {
-                            subSelectStack.pop();
-                        }
+    private void runSubQueries(final NamedParameterJdbcTemplate jdbcTemplate,
+                               final SubSelect query,
+                               final SelectStatementExecutorQueryMetaCache metaCache,
+                               final Map<Target, Map<Serializable, Payload>> results,
+                               final Map<String, Object> mask,
+                               final Map<String, Object> queryParameters,
+                               final Stack<SubSelect> subSelectStack) {
+        for (Pair<List<EReference>, List<SubSelect>> e : metaCache.getSingleEmbeddedReferences()) {
+            for (SubSelect subSelect : e.getValue()) {
+                long cnt = subSelectStack.stream().filter(s -> s == subSelect).count();
+                if (cnt < maximumRecursionCount) {
+                    subSelectStack.push(subSelect);
+                    try {
+                        runSubQuery(jdbcTemplate, query, subSelect, e.getKey(), results,
+                                mask != null ? (Map<String, Object>) mask.get(subSelect.getTransferRelation().getName()) : null,
+                                queryParameters, subSelectStack);
+                    } finally {
+                        subSelectStack.pop();
                     }
                 }
             }
