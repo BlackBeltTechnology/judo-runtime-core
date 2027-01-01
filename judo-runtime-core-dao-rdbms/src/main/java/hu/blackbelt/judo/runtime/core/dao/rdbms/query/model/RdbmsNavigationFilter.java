@@ -72,9 +72,7 @@ public class RdbmsNavigationFilter extends RdbmsField {
         conditions.addAll(rdbmsBuilder.mapFeatureToRdbms(filter.getFeature(), builderContext)
                 .collect(Collectors.toList()));
 
-        if (builderContext.getAncestors().containsKey(filter)) {
-            rdbmsBuilder.addAncestorJoins(joins, filter, builderContext);
-        }
+        rdbmsBuilder.insertAncestorJoins(joins, filter, builderContext);
 
         joins.addAll(filter.getSubSelects().stream()
                 .filter(subSelect -> subSelect.getSelect().isAggregated())

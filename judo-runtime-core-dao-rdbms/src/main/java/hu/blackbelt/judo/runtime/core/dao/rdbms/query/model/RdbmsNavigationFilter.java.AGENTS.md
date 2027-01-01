@@ -46,3 +46,5 @@ is computed in map order.
   whose partner table has no ID column cannot be expressed here.
 
 Optional `partner`: node whose ID filter matches. See change: JNG-6523
+
+Parent types of filter iterator joined first, relations of filter can be inherited. See change: JNG-6569
