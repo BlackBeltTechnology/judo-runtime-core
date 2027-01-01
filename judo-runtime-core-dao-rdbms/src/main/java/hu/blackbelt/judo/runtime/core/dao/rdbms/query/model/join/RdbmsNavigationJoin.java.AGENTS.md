@@ -13,3 +13,5 @@ Navigation from all records: subselect filters apply to first record as `EXISTS`
 Aggregations of sort key include calculated ones (`count() * -1`), see `OrderingUtil`. See change: JNG-6563
 
 Aggregation in lambda uses `self` (`usesOtherOuterRecordInNavigation`): owner joined, result set is LATERAL. See change: JNG-6565 Prefix of `OrderBy` nodes set for nested queries of sort keys. See change: JNG-6568
+
+Parent types of base, owner and ordering iterators joined directly after their node (`RdbmsBuilder.insertAncestorJoins`), at end of constructor when all are known. See change: JNG-6569
