@@ -14,3 +14,5 @@ Object selector (`any()`) result goes to its own owner if filter uses `self`, no
 Ordering uses container: subquery runs once per owner, shared records have different order. See change: JNG-6436
 
 `isOwnerRequired`: reference queried without owner (null ID) runs without parent IDs if it navigates from all records and does not use `self`. See change: JNG-6523
+
+Joined record repeated in several rows: `mapResults` keeps first `Payload` per ID and `Target`, all owners refer to same instance. Subqueries fill only payloads in `results`, a replaced copy would keep empty lists. `runSubQueries` runs once after last chunk, not per chunk. See change: JNG-6585
