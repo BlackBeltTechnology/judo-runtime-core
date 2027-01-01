@@ -13,8 +13,8 @@ contract R5). One instance corresponds to one `SubSelect` node and renders a com
 - `toSql(SqlConverterContext)` (override of `RdbmsField`).
 - `@Getter` exposure of the accumulated `joins` / `conditions` state used by enclosing
   builders.
-- `isLateral()` — true when the result set refers to a row of the enclosing query; `@Getter`
-  `enclosingOwnerAlias` is available after conversion to SQL.
+- `isLateral()` — true when `owner` is set and selected neither by parent ids nor by the navigation; such a result set must be joined as LATERAL; `@Getter`
+  `enclosingOwnerAlias` is set by conversion to SQL, only when `isLateral()`; otherwise null.
 
 **Assembly order in the constructor**
 
