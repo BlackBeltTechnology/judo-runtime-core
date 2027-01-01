@@ -28,6 +28,7 @@ import com.google.inject.Module;
 import hu.blackbelt.judo.runtime.core.component.ApplicationComponent.Services;
 import hu.blackbelt.judo.runtime.core.component.ApplicationComponent.Use;
 import org.osgi.framework.Constants;
+import org.osgi.framework.Filter;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.InvalidSyntaxException;
 import org.slf4j.Logger;
@@ -35,6 +36,10 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,6 +60,9 @@ import java.util.regex.Pattern;
  * Binds an application without OSGi. Each jar names its generated modules in the manifest header {@value #GUICE_MODULES}.
  * Everything is fixed before the injector exists; nothing appears or disappears later.
  * <p>
+ * A component can declare with {@code @Capability} that it registers a service when it is activated, for example the
+ * messages of the application. The others get a stand-in for it, so the wiring is complete before that. See {@link #register}.
+ * <p>
  * Order: all components are created, then {@link #start(Injector)} connects all of them, then it activates them. So
  * components may need each other.
  */
@@ -69,12 +77,45 @@ public final class ApplicationModule extends AbstractModule {
     public record Provided<T>(T instance, Map<String, Object> properties) {
     }
 
+    /** In the place of a service that a component registers later. */
+    private static final class StandIn implements InvocationHandler {
+
+        private final Class<?> type;
+        private final ApplicationComponent<?> component;
+        private volatile Object instance;
+
+        private StandIn(final Class<?> type, final ApplicationComponent<?> component) {
+            this.type = type;
+            this.component = component;
+        }
+
+        @Override
+        public Object invoke(final Object proxy, final Method method, final Object[] arguments) throws Throwable {
+            if (method.getDeclaringClass() == Object.class) {
+                return switch (method.getName()) {
+                    case "equals" -> proxy == arguments[0];
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    default -> type.getName() + " of " + component.getName();
+                };
+            }
+            if (instance == null) {
+                throw new IllegalStateException(type.getName() + " is used before " + component.getName() + " registers it");
+            }
+            try {
+                return method.invoke(instance, arguments);
+            } catch (InvocationTargetException e) {
+                throw e.getCause();
+            }
+        }
+    }
+
     private final Map<String, Map<String, Object>> configurations;
     private final Set<String> usedConfigurations = new HashSet<>();
     private final Hashtable<String, Object> platform;
     private final List<Module> modules = new ArrayList<>();
     private final List<ApplicationComponent<?>> components = new ArrayList<>();
     private final Map<Class<?>, List<ApplicationComponent<?>>> providers = new LinkedHashMap<>();
+    private final Map<Class<?>, StandIn> standIns = new LinkedHashMap<>();
     private final Map<Class<?>, String> withoutConfiguration = new HashMap<>();
     private final List<ApplicationComponent<?>> active = new ArrayList<>();
 
@@ -147,24 +188,41 @@ public final class ApplicationModule extends AbstractModule {
         component.create(configuration);
         components.add(component);
         component.getProvided().forEach(type -> providers.computeIfAbsent(type, t -> new ArrayList<>()).add(component));
+        component.getRegistered().stream().filter(Class::isInterface).forEach(type -> standIns.putIfAbsent(type, new StandIn(type, component)));
     }
 
-    /** There is one model and one service of each type, so a filter may only select this model. Other attributes are never compared, not even in a negation. */
+    /** There is only one model, so a filter for the model has to select this one. */
     private void checkFilter(final ApplicationComponent<?> component, final Use use) {
         try {
-            if (use.filter() != null && (!FrameworkUtil.createFilter(use.filter()).match(platform)
-                    || !FILTER_ATTRIBUTE.matcher(use.filter()).results().allMatch(attribute -> platform.containsKey(attribute.group(1))))) {
-                throw new IllegalStateException("Without Karaf a filter can only select the model of the application: " + use.filter()
-                        + " for " + use.type().getName() + " in " + component.getName());
+            if (use.filter() != null && !FrameworkUtil.createFilter(use.filter()).match(platform) && !selectsComponent(use.filter())) {
+                throw new IllegalStateException("The application has another model: " + use.filter() + " for " + use.type().getName() + " in " + component.getName());
             }
         } catch (InvalidSyntaxException e) {
             throw new IllegalArgumentException("Invalid filter " + use.filter() + " in " + component.getName(), e);
         }
     }
 
+    /** A filter with other attributes than those of the model can only mean the properties of a component, also in a negation. */
+    private boolean selectsComponent(final String filter) {
+        return filter != null && !FILTER_ATTRIBUTE.matcher(filter).results().allMatch(attribute -> platform.containsKey(attribute.group(1)));
+    }
+
+    /** The components with the property values of the filter. Their properties never change. */
+    private List<ApplicationComponent<?>> selected(final Class<?> type, final String filter) {
+        try {
+            final Filter selection = FrameworkUtil.createFilter(filter);
+            return providers.getOrDefault(type, List.of()).stream().filter(component -> selection.match(new Hashtable<>(component.publicProperties()))).toList();
+        } catch (InvalidSyntaxException e) {
+            throw new IllegalArgumentException("Invalid filter " + filter, e);
+        }
+    }
+
     @Override
     protected void configure() {
         modules.forEach(this::install);
+        standIns.keySet().removeIf(type -> providers.containsKey(type)
+                || components.stream().flatMap(component -> component.getUses().stream()).noneMatch(use -> use.type() == type));
+        standIns.values().forEach(this::bind);
         providers.forEach((type, all) -> {
             if (all.size() == 1) {
                 bind(all.get(0), type);
@@ -177,6 +235,23 @@ public final class ApplicationModule extends AbstractModule {
     private void bind(final ApplicationComponent<?> component, final Class<?> type) {
         final Object instance = component.getInstance();
         binder().withSource("component " + component.getName()).bind((Class<Object>) type).toProvider(() -> instance);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void bind(final StandIn standIn) {
+        binder().withSource("component " + standIn.component.getName()).bind((Class<Object>) standIn.type)
+                .toInstance(Proxy.newProxyInstance(standIn.type.getClassLoader(), new Class<?>[]{standIn.type}, standIn));
+    }
+
+    /**
+     * For the services of the platform that register a service for a component, as {@code I18nService}. Nothing happens if
+     * no component declares and no component uses it.
+     */
+    public <T> void register(final Class<T> type, final T instance) {
+        final StandIn standIn = standIns.get(type);
+        if (standIn != null) {
+            standIn.instance = instance;
+        }
     }
 
     /** All services of a type, also if there are several components that provide it. */
@@ -196,9 +271,9 @@ public final class ApplicationModule extends AbstractModule {
                 .forEach(pid -> log.warn("No component uses the configuration {}", pid));
         final Map<Key<?>, Binding<?>> bindings = injector.getBindings();
         fail("Components with missing services", components.stream().flatMap(component -> component.getUses().stream()
-                .filter(use -> !bindings.containsKey(Key.get(use.type())))
-                .filter(use -> !use.optional() || providers.containsKey(use.type()))
-                .map(use -> component.getName() + " needs " + use.type().getName() + reason(use.type()))).toList());
+                .filter(use -> selectsComponent(use.filter()) ? selected(use.type(), use.filter()).size() != 1 : !bindings.containsKey(Key.get(use.type())))
+                .filter(use -> !use.optional() || (selectsComponent(use.filter()) ? !selected(use.type(), use.filter()).isEmpty() : providers.containsKey(use.type())))
+                .map(use -> component.getName() + " needs " + use.type().getName() + reason(use))).toList());
 
         final Services services = new Services() {
             @Override
@@ -209,6 +284,16 @@ public final class ApplicationModule extends AbstractModule {
             @Override
             public <S> S get(final Class<S> type) {
                 return injector.getInstance(type);
+            }
+
+            @Override
+            public boolean has(final Class<?> type, final String filter) {
+                return selectsComponent(filter) ? !selected(type, filter).isEmpty() : has(type);
+            }
+
+            @Override
+            public <S> S get(final Class<S> type, final String filter) {
+                return selectsComponent(filter) ? type.cast(selected(type, filter).get(0).getInstance()) : get(type);
             }
         };
         components.forEach(component -> component.connect(services));
@@ -222,17 +307,31 @@ public final class ApplicationModule extends AbstractModule {
         log.info("{} components of the application are active", active.size());
     }
 
-    private String reason(final Class<?> type) {
+    private String reason(final Use use) {
+        final Class<?> type = use.type();
         final List<ApplicationComponent<?>> all = providers.getOrDefault(type, List.of());
-        return all.size() > 1 ? ", but there are several: " + all.stream().map(ApplicationComponent::getName).toList()
+        return selectsComponent(use.filter()) ? " with " + use.filter() + ", selected of " + names(all) + ": " + names(selected(type, use.filter()))
+                : all.size() > 1 ? ", but there are several: " + names(all)
                 : withoutConfiguration.containsKey(type) ? " (" + withoutConfiguration.get(type) + ")" : "";
+    }
+
+    private static List<String> names(final List<ApplicationComponent<?>> components) {
+        return components.stream().map(ApplicationComponent::getName).toList();
     }
 
     private void activate(final ApplicationComponent<?> component, final Set<ApplicationComponent<?>> visited) {
         if (visited.add(component)) {
-            component.getUses().forEach(use -> providers.getOrDefault(use.type(), List.of()).forEach(provider -> activate(provider, visited)));
+            component.getUses().forEach(use -> {
+                providers.getOrDefault(use.type(), List.of()).forEach(provider -> activate(provider, visited));
+                if (standIns.containsKey(use.type())) {
+                    activate(standIns.get(use.type()).component, visited);
+                }
+            });
             component.activate();
             active.add(component);
+            standIns.values().stream().filter(standIn -> standIn.component == component && standIn.instance == null).findFirst().ifPresent(standIn -> {
+                throw new IllegalStateException("Component " + component.getName() + " did not register " + standIn.type.getName() + ", which it declares with @Capability");
+            });
         }
     }
 
