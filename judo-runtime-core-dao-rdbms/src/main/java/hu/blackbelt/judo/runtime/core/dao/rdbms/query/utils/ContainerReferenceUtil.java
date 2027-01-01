@@ -149,17 +149,14 @@ public class ContainerReferenceUtil {
     }
 
     /**
-     * Get the record that an aggregation of a filter or of an ordering belongs to. An aggregation that starts from the outer record
-     * of the query ({@code self}) belongs to that record, not to the listed one, i.e.
-     * {@code M::Ball!filter(b | self.favourites!count() > 0)}.
+     * Get the record that an aggregation of a filter or of an ordering belongs to. An aggregation that starts from an outer record
+     * belongs to that record, not to the listed one, i.e. {@code M::Ball!filter(b | self.favourites!count() > 0)} or the selected
+     * record of {@code self.favourites!contains(self.favourites!any())}.
      *
      * @param aggregation aggregation used by the filter or by the ordering
-     * @param joinedOwner outer record joined to the query, null if there is none
      */
-    public static Node getAggregationPartner(final SubSelect aggregation, final Node joinedOwner) {
-        return joinedOwner != null && Objects.equals(aggregation.getBase(), joinedOwner)
-                ? joinedOwner
-                : aggregation.getContainer();
+    public static Node getAggregationPartner(final SubSelect aggregation) {
+        return getOuterNodes(aggregation).contains(aggregation.getBase()) ? aggregation.getBase() : aggregation.getContainer();
     }
 
     private static boolean startsFromAllRecords(final SubSelect query, final Set<Node> outerNodes) {

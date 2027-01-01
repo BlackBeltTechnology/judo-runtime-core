@@ -75,3 +75,5 @@ Ordering of all records: aggregations of sort key (`OrderingUtil.getAggregations
 `toSql`: prefix of `OrderBy` nodes set, nested query of sort key (`exists`) is tied to listed record. See change: JNG-6568
 
 Parent types (inherited attribute or relation) joined for ordering iterator too; those of outer records passed to enclosing query by `RdbmsBuilder.exposeOuterAncestors`. See change: JNG-6569
+
+`outerRecords`: correlated query (`contains`, `exists`) joins outer record again as `outer_<query alias>_<alias>`, matched in WHERE, if an outer join starts from it. HSQLDB is wrong if outer join in EXISTS refers to joined table of enclosing query. See change: JNG-6551
