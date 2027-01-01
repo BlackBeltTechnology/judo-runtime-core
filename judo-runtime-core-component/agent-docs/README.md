@@ -21,3 +21,10 @@ application.start(injector);   // reports all missing services, connects all com
 application.getAll(OperationCallInterceptor.class);   // services with several providers
 application.stop();
 ```
+
+## Services that a component registers
+
+Some components register a service when they are activated, for example the messages of the application with `I18nService`. On Karaf the
+bundle has to declare this with `@Capability(namespace = "osgi.service", attribute = "objectClass=<interface>")`. Here the processor reads
+the same declaration, and the other components get a proxy of the interface. The service of the platform then calls
+`application.register(type, instance)`. The component starts before those that use the interface. If it does not register what it declares, the start fails.
