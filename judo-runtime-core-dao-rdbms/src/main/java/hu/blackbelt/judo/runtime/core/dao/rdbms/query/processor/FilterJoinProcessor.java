@@ -43,6 +43,7 @@ import hu.blackbelt.judo.runtime.core.dao.rdbms.query.model.join.RdbmsJoin;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.model.join.RdbmsQueryJoin;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.model.join.RdbmsTableJoin;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.ContainerReferenceUtil;
+import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.OrderingUtil;
 import hu.blackbelt.judo.runtime.core.dao.rdbms.query.utils.RdbmsAliasUtil;
 import lombok.Builder;
 import lombok.extern.slf4j.Slf4j;
@@ -87,7 +88,8 @@ public class FilterJoinProcessor {
             if (addJoinsOfFilterFeature) {
                 List<Join> filterFeaturesNotProcessed =
                         filter.getFeature().getNodes().stream()
-                              .filter(n -> !Objects.equals(n, filter) && n instanceof Join && !Objects.equals(n, joinedOwner))
+                              .filter(n -> !Objects.equals(n, filter) && n instanceof Join && !Objects.equals(n, joinedOwner) &&
+                                      !OrderingUtil.isInNestedQuery(filter, n))
                               .flatMap(n -> ((Join) n).getAllJoins().stream())
                               .toList();
 
