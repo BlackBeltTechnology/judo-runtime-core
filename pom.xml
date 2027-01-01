@@ -832,6 +832,7 @@
                 <module>judo-runtime-core-security</module>
                 <module>judo-runtime-core-security-keycloak</module>
                 <module>judo-runtime-core-security-keycloak-cxf</module>
+                <module>judo-runtime-core-keycloak-admin</module>
                 <module>judo-runtime-core-jaxrs-cxf-server</module>
                 <module>judo-runtime-core-component</module>
                 <module>judo-runtime-core-jackson</module>
