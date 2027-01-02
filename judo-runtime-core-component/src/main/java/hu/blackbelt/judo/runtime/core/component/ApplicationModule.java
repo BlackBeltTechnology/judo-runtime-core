@@ -25,6 +25,7 @@ import com.google.inject.Binding;
 import com.google.inject.Injector;
 import com.google.inject.Key;
 import com.google.inject.Module;
+import com.google.inject.binder.AnnotatedBindingBuilder;
 import hu.blackbelt.judo.runtime.core.component.ApplicationComponent.Services;
 import hu.blackbelt.judo.runtime.core.component.ApplicationComponent.Use;
 import org.osgi.framework.Constants;
@@ -41,6 +42,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.net.URL;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -51,10 +53,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Binds an application without OSGi. Each jar names its generated modules in the manifest header {@value #GUICE_MODULES}.
@@ -62,6 +68,7 @@ import java.util.regex.Pattern;
  * <p>
  * A component can declare with {@code @Capability} that it registers a service when it is activated, for example the
  * messages of the application. The others get a stand-in for it, so the wiring is complete before that. See {@link #register}.
+ * A class cannot have a stand-in: components that use such a service are connected after its component is active.
  * <p>
  * Order: all components are created, then {@link #start(Injector)} connects all of them, then it activates them. So
  * components may need each other.
@@ -82,11 +89,39 @@ public final class ApplicationModule extends AbstractModule {
 
         private final Class<?> type;
         private final ApplicationComponent<?> component;
+        private final CountDownLatch registered = new CountDownLatch(1);
         private volatile Object instance;
 
         private StandIn(final Class<?> type, final ApplicationComponent<?> component) {
             this.type = type;
             this.component = component;
+        }
+
+        private void register(final Object service) {
+            instance = service;
+            registered.countDown();
+        }
+
+        private Object get() {
+            if (instance == null) {
+                throw new IllegalStateException(type.getName() + " is used before " + component.getName() + " registers it");
+            }
+            return instance;
+        }
+
+        /** Karaf starts the components that need the service when it appears. */
+        private void await(final Duration timeout) {
+            if (component.isRegisteringItself() && instance == null) {
+                log.info("Waiting up to {} seconds until {} registers {}", timeout.toSeconds(), component.getName(), type.getName());
+                try {
+                    registered.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            if (instance == null) {
+                throw new IllegalStateException("Component " + component.getName() + " did not register " + type.getName() + ", which it declares with @Capability");
+            }
         }
 
         @Override
@@ -98,13 +133,11 @@ public final class ApplicationModule extends AbstractModule {
                     default -> type.getName() + " of " + component.getName();
                 };
             }
-            if (instance == null) {
-                throw new IllegalStateException(type.getName() + " is used before " + component.getName() + " registers it");
-            }
+            final Object service = get();
             try {
                 // the interface can be private to its package
                 method.trySetAccessible();
-                return method.invoke(instance, arguments);
+                return method.invoke(service, arguments);
             } catch (InvocationTargetException e) {
                 throw e.getCause();
             }
@@ -120,6 +153,8 @@ public final class ApplicationModule extends AbstractModule {
     private final Map<Class<?>, StandIn> standIns = new LinkedHashMap<>();
     private final Map<Class<?>, String> withoutConfiguration = new HashMap<>();
     private final List<ApplicationComponent<?>> active = new ArrayList<>();
+    /** For a service that a component registers in another thread. */
+    Duration registrationTimeout = Duration.ofMinutes(1);
 
     /**
      * @param modelName      the only model of the application
@@ -182,15 +217,17 @@ public final class ApplicationModule extends AbstractModule {
             configuration.putAll(configurations.get(pid));
             configuration.put(Constants.SERVICE_PID, pid);
         } else if (component.isConfigurationRequired()) {
-            component.getProvided().forEach(type -> withoutConfiguration.put(type, component.getName() + " has no configuration " + pid));
+            Stream.concat(component.getProvided().stream(), component.getRegistered().stream())
+                    .forEach(type -> withoutConfiguration.put(type, component.getName() + " has no configuration " + pid));
             log.info("Component {} does not start: it has no configuration {}", component.getName(), pid);
             return;
         }
         component.getUses().forEach(use -> checkFilter(component, use));
+        component.setRegistry(this::registered);
         component.create(configuration);
         components.add(component);
         component.getProvided().forEach(type -> providers.computeIfAbsent(type, t -> new ArrayList<>()).add(component));
-        component.getRegistered().stream().filter(Class::isInterface).forEach(type -> standIns.putIfAbsent(type, new StandIn(type, component)));
+        component.getRegistered().forEach(type -> standIns.putIfAbsent(type, new StandIn(type, component)));
     }
 
     /** There is only one model, so a filter for the model has to select this one. */
@@ -241,8 +278,12 @@ public final class ApplicationModule extends AbstractModule {
 
     @SuppressWarnings("unchecked")
     private void bind(final StandIn standIn) {
-        binder().withSource("component " + standIn.component.getName()).bind((Class<Object>) standIn.type)
-                .toInstance(Proxy.newProxyInstance(standIn.type.getClassLoader(), new Class<?>[]{standIn.type}, standIn));
+        final AnnotatedBindingBuilder<Object> builder = binder().withSource("component " + standIn.component.getName()).bind((Class<Object>) standIn.type);
+        if (standIn.type.isInterface()) {
+            builder.toInstance(Proxy.newProxyInstance(standIn.type.getClassLoader(), new Class<?>[]{standIn.type}, standIn));
+        } else {
+            builder.toProvider(standIn::get);
+        }
     }
 
     /**
@@ -250,11 +291,15 @@ public final class ApplicationModule extends AbstractModule {
      * no component declares and no component uses it.
      */
     public <T> void register(final Class<T> type, final T instance) {
+        registered(type, instance);
+    }
+
+    private void registered(final Class<?> type, final Object instance) {
         final StandIn standIn = standIns.get(type);
         if (standIn == null) {
             log.debug("No component needs {}, or none declares it with @Capability", type.getName());
         } else {
-            standIn.instance = instance;
+            standIn.register(instance);
         }
     }
 
@@ -271,8 +316,14 @@ public final class ApplicationModule extends AbstractModule {
      * @throws IllegalStateException lists every service that is missing
      */
     public void start(final Injector injector) {
-        configurations.keySet().stream().filter(pid -> !usedConfigurations.contains(pid)).sorted()
-                .forEach(pid -> log.warn("No component uses the configuration {}", pid));
+        final boolean readByName = components.stream().flatMap(component -> component.getUses().stream()).anyMatch(use -> use.type().getName().equals("org.osgi.service.cm.ConfigurationAdmin"));
+        configurations.keySet().stream().filter(pid -> !usedConfigurations.contains(pid)).sorted().forEach(pid -> {
+            if (readByName) {
+                log.info("No component is configured by {}, it can only be read with the ConfigurationAdmin", pid);
+            } else {
+                log.warn("No component uses the configuration {}", pid);
+            }
+        });
         fail("Services that several components register", standIns.keySet().stream().filter(type -> registrars(type).size() > 1)
                 .map(type -> type.getName() + ": " + names(registrars(type))).toList());
         final Map<Key<?>, Binding<?>> bindings = injector.getBindings();
@@ -302,10 +353,12 @@ public final class ApplicationModule extends AbstractModule {
                 return selectsComponent(filter) ? type.cast(selected(type, filter).get(0).getInstance()) : get(type);
             }
         };
-        components.forEach(component -> component.connect(services));
+        final Set<ApplicationComponent<?>> late = components.stream().filter(component -> component.getUses().stream().map(Use::type)
+                .anyMatch(type -> standIns.containsKey(type) && !type.isInterface())).collect(Collectors.toSet());
+        components.stream().filter(component -> !late.contains(component)).forEach(component -> component.connect(services));
         try {
             final Set<ApplicationComponent<?>> visited = new HashSet<>();
-            components.forEach(component -> activate(component, visited));
+            components.forEach(component -> activate(component, visited, late, services));
         } catch (RuntimeException | Error e) {
             stop();
             throw e;
@@ -329,19 +382,23 @@ public final class ApplicationModule extends AbstractModule {
         return components.stream().map(ApplicationComponent::getName).toList();
     }
 
-    private void activate(final ApplicationComponent<?> component, final Set<ApplicationComponent<?>> visited) {
+    private void activate(final ApplicationComponent<?> component, final Set<ApplicationComponent<?>> visited, final Set<ApplicationComponent<?>> late, final Services services) {
         if (visited.add(component)) {
+            if (late.contains(component)) {
+                // before the others: if they need this component too, they can call it when they are activated
+                component.getUses().stream().map(Use::type).filter(type -> standIns.containsKey(type) && !type.isInterface())
+                        .forEach(type -> activate(standIns.get(type).component, visited, late, services));
+                component.connect(services);
+            }
             component.getUses().forEach(use -> {
-                providers.getOrDefault(use.type(), List.of()).forEach(provider -> activate(provider, visited));
+                providers.getOrDefault(use.type(), List.of()).forEach(provider -> activate(provider, visited, late, services));
                 if (standIns.containsKey(use.type())) {
-                    activate(standIns.get(use.type()).component, visited);
+                    activate(standIns.get(use.type()).component, visited, late, services);
                 }
             });
             component.activate();
             active.add(component);
-            standIns.values().stream().filter(standIn -> standIn.component == component && standIn.instance == null).findFirst().ifPresent(standIn -> {
-                throw new IllegalStateException("Component " + component.getName() + " did not register " + standIn.type.getName() + ", which it declares with @Capability");
-            });
+            standIns.values().stream().filter(standIn -> standIn.component == component).forEach(standIn -> standIn.await(registrationTimeout));
         }
     }
 

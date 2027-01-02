@@ -38,7 +38,7 @@ All components SHALL be created before the injector exists, then connected, then
 - **THEN** the components that are active SHALL be deactivated in reverse order
 
 ### Requirement: Services registered by a component
-A component MAY register a service when it is activated, if it declares the interface with `@Capability`. The components that use the interface SHALL be activated after it.
+A component MAY register a service when it is activated, if it declares the interface with `@Capability`. The components that use the interface SHALL be activated after it. It MAY use `BundleContext.registerService` of its `ComponentContext`, also for a class and also in another thread; then the start SHALL wait for it, at most one minute.
 
 #### Scenario: Messages of the application
 - **GIVEN** a component that declares `ShopMessages` and registers it with `I18nService` in `@Activate`
@@ -48,6 +48,11 @@ A component MAY register a service when it is activated, if it declares the inte
 #### Scenario: Declared, but not registered
 - **WHEN** the component does not register the interface and another one uses it
 - **THEN** the start SHALL fail and name the component and the interface
+
+#### Scenario: Registered in another thread
+- **GIVEN** a component that declares a class and registers it with `BundleContext.registerService` after a retry in another thread
+- **WHEN** another component has a reference to this class
+- **THEN** that component SHALL be connected and activated after the registration
 
 ### Requirement: Configuration
 A component SHALL get the configuration with its pid. One that requires a configuration and has none SHALL NOT start.
