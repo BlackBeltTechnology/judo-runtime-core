@@ -60,6 +60,7 @@ import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Binds an application without OSGi. Each jar names its generated modules in the manifest header {@value #GUICE_MODULES}.
@@ -111,7 +112,7 @@ public final class ApplicationModule extends AbstractModule {
         /** Karaf starts the components that need the service when it appears. */
         private void await(final Duration timeout) {
             if (component.isRegisteringItself() && instance == null) {
-                log.info("Waiting for {} of {}", type.getName(), component.getName());
+                log.info("Waiting up to {} seconds until {} registers {}", timeout.toSeconds(), component.getName(), type.getName());
                 try {
                     registered.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
                 } catch (InterruptedException e) {
@@ -216,7 +217,8 @@ public final class ApplicationModule extends AbstractModule {
             configuration.putAll(configurations.get(pid));
             configuration.put(Constants.SERVICE_PID, pid);
         } else if (component.isConfigurationRequired()) {
-            component.getProvided().forEach(type -> withoutConfiguration.put(type, component.getName() + " has no configuration " + pid));
+            Stream.concat(component.getProvided().stream(), component.getRegistered().stream())
+                    .forEach(type -> withoutConfiguration.put(type, component.getName() + " has no configuration " + pid));
             log.info("Component {} does not start: it has no configuration {}", component.getName(), pid);
             return;
         }
@@ -314,11 +316,14 @@ public final class ApplicationModule extends AbstractModule {
      * @throws IllegalStateException lists every service that is missing
      */
     public void start(final Injector injector) {
-        // with the ConfigurationAdmin a component can read each of them
-        if (components.stream().flatMap(component -> component.getUses().stream()).noneMatch(use -> use.type().getName().equals("org.osgi.service.cm.ConfigurationAdmin"))) {
-            configurations.keySet().stream().filter(pid -> !usedConfigurations.contains(pid)).sorted()
-                    .forEach(pid -> log.warn("No component uses the configuration {}", pid));
-        }
+        final boolean readByName = components.stream().flatMap(component -> component.getUses().stream()).anyMatch(use -> use.type().getName().equals("org.osgi.service.cm.ConfigurationAdmin"));
+        configurations.keySet().stream().filter(pid -> !usedConfigurations.contains(pid)).sorted().forEach(pid -> {
+            if (readByName) {
+                log.info("No component is configured by {}, it can only be read with the ConfigurationAdmin", pid);
+            } else {
+                log.warn("No component uses the configuration {}", pid);
+            }
+        });
         fail("Services that several components register", standIns.keySet().stream().filter(type -> registrars(type).size() > 1)
                 .map(type -> type.getName() + ": " + names(registrars(type))).toList());
         final Map<Key<?>, Binding<?>> bindings = injector.getBindings();

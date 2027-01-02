@@ -181,6 +181,11 @@ public class ComponentProcessorTest {
 
         final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
         assertTrue(e.getMessage().endsWith("(shop.A has no configuration shop.A)"), e.getMessage());
+
+        source("C", CLIENT + "@Component(configurationPolicy = ConfigurationPolicy.REQUIRE)", "", "");
+        source("D", "@Component", "", "@Reference Client client;");
+        final IllegalStateException registered = assertThrows(IllegalStateException.class, this::start);
+        assertTrue(registered.getMessage().contains("(shop.C has no configuration shop.C)"), registered.getMessage());
     }
 
     @Test
