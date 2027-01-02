@@ -74,7 +74,7 @@
         <judo-tatami-base-version>1.1.6.20270101_181816_8d01e8fe_develop</judo-tatami-base-version>
 
         <mapper-version>1.0.4.20261231_215730_a9a0e389_develop</mapper-version>
-        <osgi-filestore-version>2.0.0.20270101_174955_5e2e98b1_develop</osgi-filestore-version>
+        <osgi-filestore-version>2.0.0.20270101_222541_3b093a53_develop</osgi-filestore-version>
         <osgi-i18n-version>1.1.0.20270101_104448_1fa837ea_develop</osgi-i18n-version>
 
         <!-- Code Quality-->
