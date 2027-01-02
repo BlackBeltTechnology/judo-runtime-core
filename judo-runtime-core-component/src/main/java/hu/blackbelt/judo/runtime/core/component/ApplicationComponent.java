@@ -20,9 +20,15 @@ package hu.blackbelt.judo.runtime.core.component;
  * #L%
  */
 
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceFactory;
+import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.component.ComponentContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,6 +36,7 @@ import java.util.HashMap;
 import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 /**
  * One component of an application. {@code ComponentProcessor} generates the implementation from the OSGi annotations.
@@ -51,6 +58,8 @@ public abstract class ApplicationComponent<T> {
     record Use(Class<?> type, boolean optional, String filter) {
     }
 
+    private static final Logger log = LoggerFactory.getLogger(ApplicationComponent.class);
+
     private final String name;
     private final Map<String, Object> properties = new HashMap<>();
     private final List<Class<?>> provided = new ArrayList<>();
@@ -58,6 +67,8 @@ public abstract class ApplicationComponent<T> {
     private final List<Use> uses = new ArrayList<>();
     private String configurationPid;
     private boolean configurationRequired;
+    private BiConsumer<Class<?>, Object> registry;
+    private volatile boolean registersItself;
     private T instance;
 
     protected ApplicationComponent(final String name) {
@@ -118,14 +129,50 @@ public abstract class ApplicationComponent<T> {
         return type.cast(PropertyType.create(type, properties));
     }
 
-    /** Components use it to read their properties. Everything else of it belongs to the lifecycle of OSGi. */
+    /** Components use it to read their properties and to register services. Everything else of it belongs to the lifecycle of OSGi. */
     protected final ComponentContext context() {
-        return (ComponentContext) Proxy.newProxyInstance(ApplicationComponent.class.getClassLoader(), new Class<?>[]{ComponentContext.class}, (proxy, method, arguments) -> {
-            if (method.getName().equals("getProperties")) {
-                return new Hashtable<>(properties);
-            }
-            throw new UnsupportedOperationException("ComponentContext." + method.getName() + " is not available without Karaf, called by " + name);
+        return only(ComponentContext.class, (proxy, method, arguments) -> switch (method.getName()) {
+            case "getProperties" -> new Hashtable<>(properties);
+            case "getBundleContext" -> bundleContext();
+            default -> throw unavailable(ComponentContext.class, method.getName());
         });
+    }
+
+    private BundleContext bundleContext() {
+        registersItself = true;
+        return only(BundleContext.class, (proxy, method, arguments) -> {
+            if (!method.getName().equals("registerService") || arguments[1] instanceof ServiceFactory) {
+                throw unavailable(BundleContext.class, method.getName());
+            }
+            for (Object type : arguments[0] instanceof Object[] types ? types : new Object[]{arguments[0]}) {
+                register(type instanceof Class<?> declared ? declared.getName() : type.toString(), arguments[1]);
+            }
+            // everything lives as long as the application
+            return only(ServiceRegistration.class, (registration, call, parameters) -> {
+                if (call.getName().equals("unregister") || call.getName().equals("setProperties")) {
+                    return null;
+                }
+                throw unavailable(ServiceRegistration.class, call.getName());
+            });
+        });
+    }
+
+    private void register(final String type, final Object service) {
+        registered.stream().filter(declared -> declared.getName().equals(type)).findFirst().ifPresentOrElse(declared -> registry.accept(declared, service),
+                () -> log.warn("Component {} registers {} without @Capability, so no other component gets it", name, type));
+    }
+
+    private static <S> S only(final Class<S> type, final InvocationHandler handler) {
+        return type.cast(Proxy.newProxyInstance(ApplicationComponent.class.getClassLoader(), new Class<?>[]{type}, (proxy, method, arguments) ->
+                method.getDeclaringClass() != Object.class ? handler.invoke(proxy, method, arguments) : switch (method.getName()) {
+                    case "equals" -> proxy == arguments[0];
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    default -> type.getSimpleName() + " without Karaf";
+                }));
+    }
+
+    private UnsupportedOperationException unavailable(final Class<?> type, final String method) {
+        return new UnsupportedOperationException(type.getSimpleName() + "." + method + " is not available without Karaf, called by " + name);
     }
 
     /** Only for private fields. All others are set directly by the generated code. */
@@ -141,6 +188,16 @@ public abstract class ApplicationComponent<T> {
 
     final String getName() {
         return name;
+    }
+
+    /** @param registry gets the services that the component registers by the {@code BundleContext} */
+    final void setRegistry(final BiConsumer<Class<?>, Object> registry) {
+        this.registry = registry;
+    }
+
+    /** It has asked for the {@code BundleContext}, so it may register its services later, in another thread. */
+    final boolean isRegisteringItself() {
+        return registersItself;
     }
 
     final String getConfigurationPid() {
