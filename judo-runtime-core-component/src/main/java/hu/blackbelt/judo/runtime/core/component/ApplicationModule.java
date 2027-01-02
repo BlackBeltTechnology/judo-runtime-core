@@ -384,15 +384,18 @@ public final class ApplicationModule extends AbstractModule {
 
     private void activate(final ApplicationComponent<?> component, final Set<ApplicationComponent<?>> visited, final Set<ApplicationComponent<?>> late, final Services services) {
         if (visited.add(component)) {
+            if (late.contains(component)) {
+                // before the others: if they need this component too, they can call it when they are activated
+                component.getUses().stream().map(Use::type).filter(type -> standIns.containsKey(type) && !type.isInterface())
+                        .forEach(type -> activate(standIns.get(type).component, visited, late, services));
+                component.connect(services);
+            }
             component.getUses().forEach(use -> {
                 providers.getOrDefault(use.type(), List.of()).forEach(provider -> activate(provider, visited, late, services));
                 if (standIns.containsKey(use.type())) {
                     activate(standIns.get(use.type()).component, visited, late, services);
                 }
             });
-            if (late.contains(component)) {
-                component.connect(services);
-            }
             component.activate();
             active.add(component);
             standIns.values().stream().filter(standIn -> standIn.component == component).forEach(standIn -> standIn.await(registrationTimeout));

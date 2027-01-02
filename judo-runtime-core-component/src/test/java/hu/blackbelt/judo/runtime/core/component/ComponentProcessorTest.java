@@ -388,6 +388,16 @@ public class ComponentProcessorTest {
         assertEquals(List.of("start B", "start A", "connect C", "start C", "stop C", "stop A", "stop B"), EVENTS);
     }
 
+    /** A and C need each other, and C calls A when it is activated. */
+    @Test
+    void componentWithARegisteredClassInACycle() throws Exception {
+        source("A", "@Component", "implements First", "@Reference Client client; @Reference Second second;" + event("A") + "public Object get() { return client.getClass().getSimpleName(); }");
+        source("B", CLIENT + "@Component", "", registers("registerService(Client.class, new Client(), null);"));
+        source("C", "@Component", "implements Second", "@Reference First first; Object seen; @Activate void begin() { seen = first.get(); } public Object get() { return seen; }");
+        assertEquals("Client", start().getInstance(Second.class).get());
+        assertEquals(List.of("start B", "start A"), EVENTS);
+    }
+
     @Test
     void componentRegistersAServiceInAnotherThread() throws Exception {
         source("A", "@Component", "implements Second", "@Reference First first;" + event("A") + "public Object get() { return first.get(); }");
