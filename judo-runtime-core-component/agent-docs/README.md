@@ -10,7 +10,7 @@ Add this module with scope `provided`. The annotation processor is found on the 
 - manifest header `Judo-Guice-Modules: <package>.<Name>Module`
 - `Import-Package` without `com.google.inject.*` and `hu.blackbelt.judo.runtime.core.component.*`, so that the same jar runs on Karaf
 
-What needs Karaf is a compile error: factories, references to several services, `BundleContext`, `ServiceReference`.
+What needs Karaf is a compile error: factories, references to several services, `BundleContext` as a parameter, `ServiceReference`.
 
 ## Runtime
 
@@ -28,3 +28,6 @@ Some components register a service when they are activated, for example the mess
 bundle has to declare this with `@Capability(namespace = "osgi.service", attribute = "objectClass=<interface>")`. Here the processor reads
 the same declaration, and the other components get a proxy of the interface. The service of the platform then calls
 `application.register(type, instance)`. The component starts before those that use the interface. If it does not register what it declares, the start fails.
+
+A component can also register the service itself: `componentContext.getBundleContext().registerService(...)`. This is the only method of `BundleContext`
+that works without Karaf. The type can be a class too. If the component registers in another thread, for example after a retry, the start waits for it, at most one minute.

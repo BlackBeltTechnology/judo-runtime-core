@@ -38,6 +38,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -66,6 +67,9 @@ public class ComponentProcessorTest {
     }
 
     public interface Second extends Supplier<Object> {
+    }
+
+    public static final class Client {
     }
 
     @TempDir
@@ -177,6 +181,11 @@ public class ComponentProcessorTest {
 
         final IllegalStateException e = assertThrows(IllegalStateException.class, this::start);
         assertTrue(e.getMessage().endsWith("(shop.A has no configuration shop.A)"), e.getMessage());
+
+        source("C", CLIENT + "@Component(configurationPolicy = ConfigurationPolicy.REQUIRE)", "", "");
+        source("D", "@Component", "", "@Reference Client client;");
+        final IllegalStateException registered = assertThrows(IllegalStateException.class, this::start);
+        assertTrue(registered.getMessage().contains("(shop.C has no configuration shop.C)"), registered.getMessage());
     }
 
     @Test
@@ -363,6 +372,64 @@ public class ComponentProcessorTest {
         source("D", "@org.osgi.annotation.bundle.Capability(namespace = \"osgi.service\", attribute = \"objectClass=shop.Unknown\") @Component", "", "");
         assertEquals(1, start().getInstance(Second.class).get());
         application.register(First.class, () -> null);
+    }
+
+    /** As the Keycloak client of RackInspect. A class cannot have a stand-in, so A and C are connected after B is active. */
+    @Test
+    void componentRegistersAClassByItsBundleContext() throws Exception {
+        source("A", "@Component", "implements First", "@Reference Client client;" + event("A") + "public Object get() { return client; }");
+        source("B", CLIENT + "@Component", "", registers("registerService(Client.class, new Client(), context.getProperties()).unregister();")
+                + "@Deactivate void end() { " + EVENTS_ADD.formatted("stop B") + " }");
+        source("C", "@Component", "implements Second", "@Reference void setClient(Client c) { " + EVENTS_ADD.formatted("connect C") + " } @Reference First first;" + event("C") + "public Object get() { return first.get(); }");
+        final Injector injector = start();
+        assertTrue(injector.getInstance(Client.class) != null);
+        assertSame(injector.getInstance(Client.class), injector.getInstance(Second.class).get());
+        application.stop();
+        assertEquals(List.of("start B", "start A", "connect C", "start C", "stop C", "stop A", "stop B"), EVENTS);
+    }
+
+    @Test
+    void componentRegistersAServiceInAnotherThread() throws Exception {
+        source("A", "@Component", "implements Second", "@Reference First first;" + event("A") + "public Object get() { return first.get(); }");
+        source("B", capability("@org.osgi.annotation.bundle.Capability(%s)") + "@Component", "",
+                registers("getClass(); final org.osgi.framework.BundleContext bundle = context.getBundleContext(); new Thread(() -> " + ComponentProcessorTest.class.getName()
+                        + ".later(() -> bundle.registerService(new String[]{First.class.getName(), \"shop.Undeclared\"}, (First) () -> \"late\", null))).start();"));
+        assertEquals("late", start().getInstance(Second.class).get());
+        assertEquals(List.of("start B", "registered", "start A"), EVENTS);
+    }
+
+    /** Called in another thread: the service comes when the start is already waiting for it. */
+    public static void later(final Runnable register) {
+        final Thread main = Thread.getAllStackTraces().keySet().stream().filter(thread -> thread.getName().equals("main")).findFirst().orElseThrow();
+        while (main.getState() != Thread.State.TIMED_WAITING) {
+            Thread.onSpinWait();
+        }
+        EVENTS.add("registered");
+        register.run();
+    }
+
+    @Test
+    void registeredServiceDoesNotCome() throws Exception {
+        source("A", "@Component", "", "@Reference Client client;" + event("A"));
+        source("B", CLIENT + "@Component", "", registers("hashCode();"));
+        assertEquals(List.of(), compile());
+        application.registrationTimeout = Duration.ofMillis(1);
+        final Injector injector = Guice.createInjector(application);
+        assertEquals("Component shop.B did not register " + Client.class.getName() + ", which it declares with @Capability",
+                assertThrows(IllegalStateException.class, () -> application.start(injector)).getMessage());
+        assertEquals(List.of("start B"), EVENTS);
+    }
+
+    @Test
+    void otherMethodsOfTheContextNeedKaraf() throws Exception {
+        source("A", "@Component", "", registers("getBundles();"));
+        assertEquals("BundleContext.getBundles is not available without Karaf, called by shop.A", assertThrows(IllegalStateException.class, this::start).getCause().getMessage());
+    }
+
+    private static final String CLIENT = capability("@org.osgi.annotation.bundle.Capability(%s)").replace("First", "Client");
+
+    private static String registers(final String call) {
+        return "@Activate void begin(org.osgi.service.component.ComponentContext context) { " + EVENTS_ADD.formatted("start B") + " context.getBundleContext()." + call + " }";
     }
 
     private static String capability(final String annotation) {
